@@ -13,9 +13,10 @@ from gi.repository import Gio, GLib  # noqa: E402
 
 from . import __version__  # noqa: E402
 from .anki import AnkiActivity, resolve_launch  # noqa: E402
-from .config import CONFIG_FILE, DATA_DIR, load_config  # noqa: E402
+from .config import CONFIG_FILE, DATA_DIR, load_config, set_gamification  # noqa: E402
 from .engine import Engine, Signals, State  # noqa: E402
-from .matcher import Player, Window  # noqa: E402
+from .gamification import Game, GameState, Popup, day_key, demo_popups  # noqa: E402
+from .matcher import Player, Window, is_saber  # noqa: E402
 from .store import Store  # noqa: E402
 
 log = logging.getLogger("lernsperre")
@@ -34,8 +35,11 @@ IFACE_XML = f"""
     <method name="Pause"><arg type="u" name="minutes" direction="in"/></method>
     <method name="Resume"/>
     <method name="SetBonus"><arg type="b" name="on" direction="in"/></method>
+    <method name="SetGamification"><arg type="b" name="on" direction="in"/></method>
+    <method name="DemoPopup"/>
     <method name="Quit"/>
     <signal name="StateChanged"><arg type="s" name="state_json"/></signal>
+    <signal name="Celebrate"><arg type="s" name="popup_json"/></signal>
   </interface>
 </node>
 """
@@ -51,6 +55,9 @@ class Service:
         self.store = Store(DATA_DIR / "state.db")
         self.engine = Engine(self.cfg, State.from_dict(self.store.load_state()))
         self.anki = AnkiActivity(self.cfg.anki_collection)
+        raw_game = self.store.get("game")
+        self.game = Game(self.cfg.daily_goal_minutes, GameState.from_dict(json.loads(raw_game) if raw_game else None))
+        self.input_idle: float | None = None  # Sekunden ohne Eingabe (Mutter), None = unbekannt
         self.conn: Gio.DBusConnection | None = None
         self.windows: list[Window] = []
         self.windows_at = 0.0
@@ -84,6 +91,7 @@ class Service:
             self.loop.run()
         finally:
             self.store.save_state(self.engine.state_dict())
+            self._save_game()
             self.store.close()
             self.anki.cleanup()
 
@@ -169,6 +177,19 @@ class Service:
                     invocation.return_dbus_error(f"{IFACE}.Error", refused[0])
                 else:
                     invocation.return_value(None)
+            elif method == "SetGamification":
+                (on,) = params.unpack()
+                set_gamification(bool(on))
+                self._reload(force=True)
+                if self.config_error:
+                    invocation.return_dbus_error(f"{IFACE}.ConfigError", self.config_error)
+                    return
+                self._emit_state()
+                invocation.return_value(None)
+            elif method == "DemoPopup":
+                for i, p in enumerate(demo_popups()):
+                    GLib.timeout_add(300 * i, self._celebrate, p, True)
+                invocation.return_value(None)
             elif method == "Resume":
                 self._handle(self.engine.resume())
                 invocation.return_value(None)
@@ -209,6 +230,7 @@ class Service:
         self.cfg = cfg
         self.engine.cfg = cfg
         self.anki = AnkiActivity(cfg.anki_collection)
+        self.game.daily_goal_minutes = cfg.daily_goal_minutes
         log.info("Einstellungen neu geladen")
 
     # --- Signale sammeln ------------------------------------------------
@@ -307,14 +329,86 @@ class Service:
                 self.cards_since_lock = None
             else:
                 self.cards_since_lock = self.cards_since_bonus = None
-            self._handle(self.engine.tick(now, dt, self._signals(now)))
+                if self.cfg.gamification and self.engine.anki_focused:
+                    # Gamification: nur die letzte Antwort, nur solange Anki vorne ist
+                    self.last_answer, _ = self.anki.poll(now, self._midnight(now))
+            sig = self._signals(now)
+            self._handle(self.engine.tick(now, dt, sig))
+            self._game_tick(now, dt, sig)
             self.ticks += 1
             if self.ticks % 10 == 0:
                 self.store.save_state(self.engine.state_dict())
+                if self.cfg.gamification:
+                    self._save_game()
             self._emit_state()
         except Exception:  # noqa: BLE001
             log.exception("Fehler im Takt")
         return True
+
+    # --- Gamification ---------------------------------------------------
+    @staticmethod
+    def _midnight(now: float) -> float:
+        return time.mktime(time.strptime(day_key(now), "%Y-%m-%d"))
+
+    def _poll_input_idle(self) -> float | None:
+        """Sekunden seit der letzten Eingabe (Tastatur, Maus, Stift) laut GNOME/Mutter."""
+        if self.conn is None:
+            return None
+        try:
+            ms = self.conn.call_sync(
+                "org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core",
+                "org.gnome.Mutter.IdleMonitor", "GetIdletime", None,
+                GLib.VariantType("(t)"), Gio.DBusCallFlags.NONE, 300, None,
+            ).unpack()[0]
+        except GLib.Error as e:
+            log.debug("IdleMonitor: %s", e.message)
+            return None
+        return ms / 1000.0
+
+    def active_app(self, now: float, sig: Signals) -> str | None:
+        """Welche Lern-App gerade wirklich benutzt wird.
+
+        Anki: vorne und die letzte beantwortete Karte ist höchstens idle_seconds her
+        (wie bei der Lernzeit in der Sperre).
+        Saber: vorne und in den letzten saber_idle_seconds gab es eine Eingabe
+        (Tippen, Stift, Maus). Kann GNOME die Eingabezeit nicht liefern, zählt Saber vorne.
+        """
+        focused = sig.focused
+        if self.engine.anki_focused:
+            la = self.last_answer
+            return "anki" if la is not None and now - la <= self.cfg.idle_seconds else None
+        if is_saber(self.cfg, focused):
+            self.input_idle = self._poll_input_idle()
+            if self.input_idle is None or self.input_idle <= self.cfg.saber_idle_seconds:
+                return "saber"
+            return None
+        self.input_idle = None
+        return None
+
+    def _game_tick(self, now: float, dt: float, sig: Signals) -> None:
+        if not self.cfg.gamification:
+            self.game.active_app = None
+            return
+        popups = self.game.tick(now, dt, self.active_app(now, sig))
+        if popups:
+            self._save_game()
+            for i, p in enumerate(popups):
+                self.store.log("game_" + p.kind, p.title)
+                GLib.timeout_add(400 * i, self._celebrate, p, False)
+
+    def _celebrate(self, popup: Popup, force: bool = False) -> bool:
+        if self.conn is None or not (force or self.cfg.gamification_popups):
+            return False
+        if time.time() - self.windows_at <= WINDOWS_STALE_AFTER:
+            # Die GNOME-Erweiterung zeigt ein eigenes Pop-up
+            self.conn.emit_signal(None, OBJECT_PATH, IFACE, "Celebrate",
+                                  GLib.Variant("(s)", (json.dumps(popup.to_dict(), ensure_ascii=False),)))
+        else:
+            self._notify(f"{popup.icon} {popup.title}", popup.text)
+        return False
+
+    def _save_game(self) -> None:
+        self.store.set("game", json.dumps(self.game.state_dict()))
 
     def _handle(self, events: list[tuple]) -> None:
         for ev in events:
@@ -391,6 +485,11 @@ class Service:
         snap["focused_window"] = (
             {"title": fw.title, "app_id": fw.app_id, "wm_class": fw.wm_class} if fw else None
         )
+        snap["game"] = self.game.snapshot(now, self.cfg.gamification)
+        snap["game"]["popups"] = bool(self.cfg.gamification_popups)
+        snap["game"]["show_level"] = bool(self.cfg.show_level)
+        snap["game"]["week"] = self.game.week(now)
+        snap["game"]["input_idle"] = self.input_idle
         snap["players"] = [
             {"name": p.identity or p.app_key, "playing": p.playing, "title": p.title}
             for p in self.players

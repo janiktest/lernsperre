@@ -113,6 +113,12 @@ def is_anki(cfg: Config, w: Window | None) -> bool:
     return any(a and a.lower() in w.ids for a in cfg.anki_app_ids)
 
 
+def is_saber(cfg: Config, w: Window | None) -> bool:
+    if w is None:
+        return False
+    return any(a and a.lower() in w.ids for a in cfg.saber_app_ids)
+
+
 def window_belongs_to_player(w: Window, p: Player) -> bool:
     key = p.app_key
     return bool(key) and key in w.ids

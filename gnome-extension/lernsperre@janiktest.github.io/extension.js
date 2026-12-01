@@ -5,6 +5,7 @@
 //  * zeigt die Restzeit im Panel
 //  * legt bei einer Sperre ein Vollbild-Overlay über alles, das nur verschwindet,
 //    solange Anki vorne ist
+//  * zeigt die Gamification-Pop-ups (Level-up, Erfolge, Tagesziel)
 //
 // LernSperre ist ein unabhängiges Projekt und nicht mit Anki oder Ankitects verbunden.
 
@@ -33,8 +34,11 @@ const IFACE_XML = `
     <method name="Pause"><arg type="u" name="minutes" direction="in"/></method>
     <method name="Resume"/>
     <method name="SetBonus"><arg type="b" name="on" direction="in"/></method>
+    <method name="SetGamification"><arg type="b" name="on" direction="in"/></method>
+    <method name="DemoPopup"/>
     <method name="Quit"/>
     <signal name="StateChanged"><arg type="s" name="state_json"/></signal>
+    <signal name="Celebrate"><arg type="s" name="popup_json"/></signal>
   </interface>
 </node>`;
 const LernSperreProxy = Gio.DBusProxy.makeProxyWrapper(IFACE_XML);
@@ -44,6 +48,9 @@ const GUIDE_URL = `${GITHUB_URL}/blob/main/docs/ANLEITUNG.md`;
 const DEFAULT_ICONS = {free: '⏳', locked: '🔒', paused: '☕', learning: '▶', learning_paused: '⏸'};
 const REPORT_INTERVAL_S = 2;
 const ANKI_START_GRACE_MS = 30000;
+const POPUP_WIDTH = 380;
+const POPUP_SHOW_MS = 5500;
+const CONFETTI = ['🎉', '✨', '⭐', '🎊', '💫', '🌟'];
 const WATCHED_TYPES = [
     Meta.WindowType.NORMAL,
     Meta.WindowType.DIALOG,
@@ -54,6 +61,11 @@ const WATCHED_TYPES = [
 function fmt(seconds) {
     const s = Math.max(0, Math.round(seconds));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function bar(frac, width = 12) {
+    const full = Math.max(0, Math.min(width, Math.round(frac * width)));
+    return '▰'.repeat(full) + '▱'.repeat(width - full);
 }
 
 function windowIds(w) {
@@ -69,6 +81,10 @@ export default class LernSperreExtension extends Extension {
         this._grab = null;
         this._graceUntil = 0;
         this._signals = [];
+        this._popupQueue = [];
+        this._popup = null;
+        this._popupTimer = 0;
+        this._achKey = null;
 
         this._buildIndicator();
         this._buildOverlay();
@@ -80,6 +96,8 @@ export default class LernSperreExtension extends Extension {
                     return;
                 this._stateSignal = proxy.connectSignal('StateChanged',
                     (_p, _sender, [json]) => this._onState(json));
+                this._celebrateSignal = proxy.connectSignal('Celebrate',
+                    (_p, _sender, [json]) => this._onCelebrate(json));
                 this._ownerSignal = proxy.connect('notify::g-name-owner', () => {
                     if (!proxy.g_name_owner)
                         this._onState(null);
@@ -118,10 +136,19 @@ export default class LernSperreExtension extends Extension {
         if (this._proxy) {
             if (this._stateSignal)
                 this._proxy.disconnectSignal(this._stateSignal);
+            if (this._celebrateSignal)
+                this._proxy.disconnectSignal(this._celebrateSignal);
             if (this._ownerSignal)
                 this._proxy.disconnect(this._ownerSignal);
         }
         this._proxy = null;
+        if (this._popupTimer) {
+            GLib.source_remove(this._popupTimer);
+            this._popupTimer = 0;
+        }
+        this._popupQueue = [];
+        this._popup?.destroy();
+        this._popup = null;
         this._setModal(false);
         this._overlay?.destroy();
         this._overlay = null;
@@ -222,6 +249,9 @@ export default class LernSperreExtension extends Extension {
             this._statusItem.label.text += `\nBonuszeit: ${s.bonus_progress} von ${s.bonus_cards} Karten bis +${s.bonus_minutes} min`;
         if (s?.config_error)
             this._statusItem.label.text += `\n⚠ ${s.config_error}`;
+        const game = s?.game;
+        if (game?.enabled && game.show_level)
+            this._label.text += ` ⭐${game.level}`;
         this._updateMenu(s, locked);
 
         // Overlay
@@ -262,6 +292,7 @@ export default class LernSperreExtension extends Extension {
         this._quitItem.visible = running && !locked;
         this._startItem.visible = !running;
         this._bonusItem.visible = running && s.bonus_on !== undefined;
+        this._updateGameMenu(s?.game ?? null);
         if (running && s.bonus_on !== undefined) {
             this._bonusItem.setToggleState(!!s.bonus_on);
             this._bonusItem.label.text = `Bonuszeit durch Lernen (${s.bonus_cards} Karten = ${s.bonus_minutes} min)`;
@@ -276,6 +307,172 @@ export default class LernSperreExtension extends Extension {
                 item.connect('activate', () => this._proxy?.PauseRemote(m, () => {}));
                 this._pauseMenu.menu.addMenuItem(item);
             }
+        }
+    }
+
+    // --- Gamification -------------------------------------------------------
+    _updateGameMenu(g) {
+        this._gameSwitch.visible = !!g;
+        this._gameMenu.visible = !!g?.enabled;
+        if (!g)
+            return;
+        this._gameSwitch.setToggleState(!!g.enabled);
+        if (!g.enabled)
+            return;
+        this._gameMenu.label.text = `⭐ Level ${g.level} · ${g.rank_icon} ${g.rank}`;
+        const lines = [
+            `${bar(g.progress)} ${g.level_xp}/${g.level_need} XP bis Level ${g.level + 1}`,
+        ];
+        if (g.goal_minutes > 0) {
+            const tick = g.today_minutes >= g.goal_minutes ? ' ✓' : '';
+            lines.push(`🎯 Heute ${Math.floor(g.today_minutes)} von ${g.goal_minutes} min${tick}`);
+        }
+        lines.push(`🔥 Serie ${g.streak} ${g.streak === 1 ? 'Tag' : 'Tage'} (Rekord ${g.best_streak})`);
+        if (g.active_app)
+            lines.push(`▶ Zählt gerade: ${g.active_app === 'anki' ? 'Anki' : 'Saber'}`);
+        this._gameStats.label.text = lines.join('\n');
+
+        const done = (g.achievements ?? []).filter(a => a.done);
+        const key = done.map(a => a.id).join(',');
+        if (key === this._achKey)
+            return;
+        this._achKey = key;
+        this._achMenu.removeAll();
+        const total = g.achievements?.length ?? 0;
+        this._achMenu.addMenuItem(new PopupMenu.PopupMenuItem(
+            `${done.length} von ${total} freigeschaltet`, {reactive: false}));
+        for (const a of g.achievements ?? []) {
+            const item = new PopupMenu.PopupMenuItem(
+                `${a.done ? a.icon : '🔒'}  ${a.title}`, {reactive: false});
+            if (!a.done)
+                item.label.opacity = 150;
+            this._achMenu.addMenuItem(item);
+        }
+    }
+
+    _onCelebrate(json) {
+        let popup;
+        try {
+            popup = JSON.parse(json);
+        } catch (e) {
+            return;
+        }
+        this._popupQueue.push(popup);
+        if (!this._popup)
+            this._showNextPopup();
+    }
+
+    _showNextPopup() {
+        const p = this._popupQueue.shift();
+        if (!p || !this._indicator)
+            return;
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m)
+            return;
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+
+        const box = new St.BoxLayout({
+            style_class: `lernsperre-popup lernsperre-popup-${p.kind}`,
+            reactive: true,
+            opacity: 0,
+        });
+        box.add_child(new St.Label({
+            text: p.icon, style_class: 'lernsperre-popup-icon', y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const col = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER,
+        });
+        col.add_child(new St.Label({text: p.title, style_class: 'lernsperre-popup-title'}));
+        const text = new St.Label({text: p.text, style_class: 'lernsperre-popup-text'});
+        text.clutter_text.line_wrap = true;
+        col.add_child(text);
+        if (p.kind === 'level_up') {
+            const track = new St.Widget({style_class: 'lernsperre-popup-track', x_expand: true});
+            const fill = new St.Widget({style_class: 'lernsperre-popup-fill'});
+            fill.width = 0;
+            track.add_child(fill);
+            col.add_child(track);
+            this._popupFill = [fill, p.progress ?? 0];
+        } else {
+            this._popupFill = null;
+        }
+        box.add_child(col);
+        box.connect('button-press-event', () => {
+            this._hidePopup();
+            return Clutter.EVENT_STOP;
+        });
+
+        Main.layoutManager.addTopChrome(box);
+        const w = POPUP_WIDTH * scale;
+        box.width = w;
+        const x = m.x + Math.round((m.width - w) / 2);
+        const y = m.y + Main.panel.height + 14 * scale;
+        box.set_position(x, y);
+        box.translation_y = -30 * scale;
+        this._popup = box;
+        box.ease({
+            opacity: 255,
+            translation_y: 0,
+            duration: 420,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+            onComplete: () => {
+                if (this._popupFill) {
+                    const [fill, frac] = this._popupFill;
+                    const trackW = fill.get_parent()?.width ?? 0;
+                    fill.ease({width: Math.max(4, trackW * frac), duration: 800,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                }
+            },
+        });
+        if (p.kind === 'level_up' || p.kind === 'daily_goal')
+            this._confetti(x + w / 2, y + 40 * scale, scale);
+        this._popupTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POPUP_SHOW_MS, () => {
+            this._popupTimer = 0;
+            this._hidePopup();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _hidePopup() {
+        const box = this._popup;
+        if (!box)
+            return;
+        if (this._popupTimer) {
+            GLib.source_remove(this._popupTimer);
+            this._popupTimer = 0;
+        }
+        this._popup = null;
+        box.reactive = false;
+        box.ease({
+            opacity: 0,
+            translation_y: -20,
+            duration: 300,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => {
+                box.destroy();
+                this._showNextPopup();
+            },
+        });
+    }
+
+    _confetti(cx, cy, scale) {
+        for (let i = 0; i < 14; i++) {
+            const piece = new St.Label({
+                text: CONFETTI[i % CONFETTI.length],
+                style_class: 'lernsperre-confetti',
+            });
+            Main.layoutManager.uiGroup.add_child(piece); // nicht anklickbar, blockiert nichts
+            piece.set_position(Math.round(cx), Math.round(cy));
+            const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.4;
+            const dist = (120 + Math.random() * 120) * scale;
+            piece.ease({
+                translation_x: Math.cos(angle) * dist,
+                translation_y: Math.sin(angle) * dist * 0.6 + 60 * scale,
+                opacity: 0,
+                duration: 1300 + Math.random() * 500,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => piece.destroy(),
+            });
         }
     }
 
@@ -372,6 +569,22 @@ export default class LernSperreExtension extends Extension {
         this._bonusItem = new PopupMenu.PopupSwitchMenuItem('Bonuszeit durch Lernen', false);
         this._bonusItem.connect('toggled', (_item, on) => this._proxy?.SetBonusRemote(on, () => {}));
         this._indicator.menu.addMenuItem(this._bonusItem);
+
+        this._gameSwitch = new PopupMenu.PopupSwitchMenuItem('Gamification (Level & Pop-ups)', false);
+        this._gameSwitch.connect('toggled', (_item, on) => this._proxy?.SetGamificationRemote(on, () => {}));
+        this._indicator.menu.addMenuItem(this._gameSwitch);
+
+        this._gameMenu = new PopupMenu.PopupSubMenuMenuItem('⭐ Level');
+        this._gameStats = new PopupMenu.PopupMenuItem('', {reactive: false});
+        this._gameMenu.menu.addMenuItem(this._gameStats);
+        this._achMenu = new PopupMenu.PopupMenuSection();
+        this._gameMenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Erfolge'));
+        this._gameMenu.menu.addMenuItem(this._achMenu);
+        this._gameMenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const demo = new PopupMenu.PopupMenuItem('Pop-ups ansehen');
+        demo.connect('activate', () => this._proxy?.DemoPopupRemote(() => {}));
+        this._gameMenu.menu.addMenuItem(demo);
+        this._indicator.menu.addMenuItem(this._gameMenu);
 
         this._resetItem = new PopupMenu.PopupMenuItem('Zähler zurücksetzen');
         this._resetItem.connect('activate', () => this._proxy?.ResetRemote(() => {}));

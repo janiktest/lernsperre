@@ -10,6 +10,7 @@ Sperrt YouTube, Instagram & Co. nach einer einstellbaren Zeit, bis du in Anki ge
 - Nach der erlaubten Zeit (Standard 20 min) sperrt ein Vollbild-Overlay alles außer Anki.
 - Entsperrt wird nach einer Lernzeit (Standard 5 min) oder einer Anzahl Karten in Anki. Danach beginnt die Zeit von vorn.
 - Auf Wunsch (Schalter im Menü) bringt freiwilliges Lernen Bonuszeit, Standard 10 Karten = 5 min.
+- Optional: Gamification. Aktive Minuten in Anki und Saber bringen XP, Level, Tagesziel-Serien 🔥 und 20 Erfolge, mit kleinen Pop-ups. Im Menü an- und ausschaltbar.
 - Restzeit und Menü (Pausieren, Einstellungen, Beenden …) oben rechts in der Leiste.
 
 ## Installieren
@@ -61,6 +62,7 @@ Aufbau, Releases und mehr: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md)
 
 - [x] Erkennung, Zeitzähler, Sperre mit Anki, .deb mit automatischen Releases
 - [x] Panel-Menü, Einstellungen, Entsperren nach Zeit oder Karten, mehrere Bildschirme, Anki-Auswahl
+- [x] Gamification mit Level, Serien, Erfolgen und Pop-ups (Anki + Saber)
 - [ ] Browser-Erweiterung für Firefox (genaue Adresse, Ton im Tab)
 - [ ] Einführung beim ersten Start, Hinweis wenn die Überwachung aus war
 
