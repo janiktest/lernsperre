@@ -10,7 +10,7 @@ Sperrt YouTube, Instagram & Co. nach einer einstellbaren Zeit, bis du in Anki ge
 - Nach der erlaubten Zeit (Standard 20 min) sperrt ein Vollbild-Overlay alles außer Anki.
 - Entsperrt wird nach einer Lernzeit (Standard 5 min) oder einer Anzahl Karten in Anki. Danach beginnt die Zeit von vorn.
 - Auf Wunsch (Schalter im Menü) bringt freiwilliges Lernen Bonuszeit, Standard 10 Karten = 5 min.
-- Optional: Gamification. Aktive Minuten in Anki und Saber bringen XP, Level, Tagesziel-Serien 🔥 und 20 Erfolge, mit kleinen Pop-ups. Im Menü an- und ausschaltbar.
+- Optional: Gamification. Aktive Minuten in Anki und Saber bringen XP, Level, Tagesziel-Serien 🔥 und 30 Erfolge, ausgelegt auf mehrere hundert Stunden, mit kleinen Pop-ups. Im Menü an- und ausschaltbar.
 - Restzeit und Menü (Pausieren, Einstellungen, Beenden …) oben rechts in der Leiste.
 
 ## Installieren

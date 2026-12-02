@@ -3,4 +3,4 @@
 LernSperre ist ein unabhängiges Projekt und nicht mit Anki oder Ankitects verbunden.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

@@ -127,7 +127,7 @@ Unten auf dem Overlay ist **„Notfall: Sperre aufheben“**. Zweimal klicken he
 
 ## 5. Gamification: Level, Serien und Erfolge
 
-Freiwillig und ohne Strafen: Jede Minute, in der du **aktiv** in Anki oder Saber lernst, bringt 1 XP. Mit genug XP steigst du im Level, ab und zu gibt es einen neuen Rang (🌱 Neuling → 🃏 Karteikarten-Knappe → 🥷 Notiz-Ninja → 🧭 Wissens-Wanderer → 🧙 Gedächtnis-Magier → ⚒️ Synapsen-Schmied → 🏆 Lern-Legende → 👑 Großmeister des Wissens → 🚀 Unaufhaltsam).
+Ein Langzeitprojekt über mehrere hundert Stunden, freiwillig und ohne Strafen: Jede Minute, in der du **aktiv** in Anki oder Saber lernst, bringt 1 XP. Mit genug XP steigst du im Level, ab und zu gibt es einen neuen Rang (🌱 Neuling → 🃏 Karteikarten-Knappe → 🥷 Notiz-Ninja → 🧭 Wissens-Wanderer → 🧙 Gedächtnis-Magier → ⚒️ Synapsen-Schmied → 🏆 Lern-Legende → 👑 Großmeister des Wissens → 🚀 Unaufhaltsam).
 
 An- und ausschalten: Schalter **„Gamification (Level & Pop-ups)“** im Menü, `lernsperre gamification an|aus` oder `gamification = true/false` in den Einstellungen. Ausschalten löscht nichts, dein Stand bleibt gespeichert.
 
@@ -140,11 +140,36 @@ An- und ausschalten: Schalter **„Gamification (Level & Pop-ups)“** im Menü,
 
 Saber wird an der App-ID `com.adilhanney.saber` (Flatpak) bzw. `saber` erkannt (`saber_app_ids`). Steht bei dir etwas anderes, zeigt `lernsperre status` in der Zeile „Vorderes Fenster“, was du eintragen musst. Eine Pause von bis zu 3 Minuten unterbricht eine Lerneinheit nicht.
 
-**Level:** Level n braucht insgesamt 5·n·(n−1) XP. Level 2 nach 10 min, Level 5 nach 100 min, Level 10 nach 7,5 h, Level 20 nach knapp 32 h.
+**Level:** Level n braucht insgesamt 12·n·(n−1) XP (Minuten plus Erfolgs-XP).
+
+| Level | ungefähr nach | Rang ab hier |
+| --- | --- | --- |
+| 2 | 24 min | |
+| 5 | 4 h | 🃏 Karteikarten-Knappe |
+| 10 | 18 h | 🥷 Notiz-Ninja |
+| 15 | 42 h | 🧭 Wissens-Wanderer |
+| 20 | 76 h | 🧙 Gedächtnis-Magier |
+| 25 | 120 h | ⚒️ Synapsen-Schmied |
+| 30 | 174 h | 🏆 Lern-Legende |
+| 40 | 312 h | 👑 Großmeister des Wissens |
+| 50 | 490 h | 🚀 Unaufhaltsam |
 
 **Tagesziel und Serie 🔥:** Schaffst du `daily_goal_minutes` (Standard 30) an einem Tag, gibt es ein Pop-up. An aufeinanderfolgenden Tagen wächst deine Serie. Reißt sie, beginnt einfach eine neue, dein Rekord bleibt.
 
-**Erfolge (20):** z. B. 🍅 Pomodoro (25 min am Stück), 🌊 Im Flow (60 min), 🏃 Marathon (2 h), 🔀 Allrounder (an einem Tag je 10 min Anki und Saber), 🌅 Frühaufsteher, 🦉 Nachteule, 🏖️ Wochenend-Held, ✌️ Doppelt hält besser, 🔄 Comeback, 🔥 Serien von 3, 7, 30 und 100 Tagen und Meilensteine von 1 bis 100 Stunden. Jeder Erfolg bringt Extra-XP.
+**Erfolge (30):** Sie verteilen sich über Wochen und Monate, der erste kommt frühestens nach 90 Minuten am Stück oder 10 Stunden insgesamt. Jeder Erfolg bringt Extra-XP.
+
+| Gruppe | Erfolge |
+| --- | --- |
+| Stunden insgesamt | 🧱 10 h, 🪜 25 h, 📚 50 h, 💯 100 h, 🎓 200 h, 🏛️ 300 h, 🏆 500 h |
+| je App | 🃏 50 h / 🗃️ 150 h Anki, ✒️ 50 h / 📐 150 h Saber |
+| Tage mit Tagesziel | 🎯 10, 📅 50, 🗓️ 100, 🌳 250 Tage |
+| Serien | 🔥 7, 14, ☄️ 30, 🌋 60, 💎 100, 👑 365 Tage in Folge |
+| am Stück | 🌊 Deep Work (90 min), 🏃 Marathon (3 h) |
+| Wochen und Monate | 💪 10 h in einer Woche, 🌕 30 h in einem Monat |
+| Vielseitig | 🔀 an 10 Tagen je 15 min Anki und Saber, 🌅 an 10 Tagen 15 min vor 7 Uhr, 🦉 an 10 Tagen 15 min nach 23 Uhr, 🏖️ 10 Wochenenden mit je 1 h |
+| Comeback | 🔄 nach mindestens 7 Tagen Pause wieder das Tagesziel |
+
+Bei noch gesperrten Erfolgen zeigen Menü und `lernsperre level` den Fortschritt, z. B. `37/100 h`.
 
 **Pop-ups:** Level-ups (mit Fortschrittsbalken und Konfetti), Erfolge und das Tagesziel erscheinen oben in der Mitte und verschwinden nach ein paar Sekunden, ein Klick schließt sie sofort. Wie sie aussehen, zeigt „Pop-ups ansehen“ im Menü oder `lernsperre level demo`. Ohne Pop-ups: `gamification_popups = false`. Läuft die GNOME-Erweiterung nicht, kommen sie als normale Benachrichtigung.
 
