@@ -77,6 +77,10 @@ def _bar(frac: float, width: int = 20) -> str:
     return "▰" * full + "▱" * (width - full)
 
 
+def _num(x: float) -> str:
+    return f"{x:.1f}".rstrip("0").rstrip(".") if x != int(x) else str(int(x))
+
+
 def format_level(g: dict) -> str:
     if not g:
         return "Diese LernSperre-Version kennt noch keine Gamification.\n"
@@ -85,6 +89,9 @@ def format_level(g: dict) -> str:
         lines.append("Gamification ist aus. Einschalten: lernsperre gamification an\n")
     lines.append(f"⭐ Level {g['level']} – {g['rank_icon']} {g['rank']}")
     lines.append(f"   {_bar(g['progress'])} {g['level_xp']}/{g['level_need']} XP bis Level {g['level'] + 1} (gesamt {g['xp']} XP)")
+    nr = g.get("next_rank")
+    if nr:
+        lines.append(f"   Nächster Rang: {nr['icon']} {nr['rank']} ab Level {nr['level']}")
     goal = g["goal_minutes"]
     today = g["today_minutes"]
     if goal:
@@ -106,8 +113,13 @@ def format_level(g: dict) -> str:
     done = [a for a in ach if a["done"]]
     lines.append(f"\nErfolge ({len(done)}/{len(ach)}):")
     for a in ach:
-        mark = a["icon"] if a["done"] else "🔒"
-        lines.append(f"   {mark} {a['title']} – {a['text']}")
+        if a["done"]:
+            lines.append(f"   {a['icon']} {a['title']} – {a['text']} ({a['date']})")
+        else:
+            prog = ""
+            if a.get("target"):
+                prog = f"  {_bar(a['value'] / a['target'], 10)} {_num(a['value'])}/{_num(a['target'])} {a['unit']}"
+            lines.append(f"   🔒 {a['title']} – {a['text']}{prog}")
     return "\n".join(lines) + "\n"
 
 

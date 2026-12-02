@@ -327,13 +327,15 @@ export default class LernSperreExtension extends Extension {
             const tick = g.today_minutes >= g.goal_minutes ? ' ✓' : '';
             lines.push(`🎯 Heute ${Math.floor(g.today_minutes)} von ${g.goal_minutes} min${tick}`);
         }
+        if (g.next_rank)
+            lines.push(`Nächster Rang: ${g.next_rank.icon} ${g.next_rank.rank} ab Level ${g.next_rank.level}`);
         lines.push(`🔥 Serie ${g.streak} ${g.streak === 1 ? 'Tag' : 'Tage'} (Rekord ${g.best_streak})`);
         if (g.active_app)
             lines.push(`▶ Zählt gerade: ${g.active_app === 'anki' ? 'Anki' : 'Saber'}`);
         this._gameStats.label.text = lines.join('\n');
 
         const done = (g.achievements ?? []).filter(a => a.done);
-        const key = done.map(a => a.id).join(',');
+        const key = (g.achievements ?? []).map(a => `${a.id}${a.done}${Math.floor(a.value ?? 0)}`).join(',');
         if (key === this._achKey)
             return;
         this._achKey = key;
@@ -342,8 +344,10 @@ export default class LernSperreExtension extends Extension {
         this._achMenu.addMenuItem(new PopupMenu.PopupMenuItem(
             `${done.length} von ${total} freigeschaltet`, {reactive: false}));
         for (const a of g.achievements ?? []) {
-            const item = new PopupMenu.PopupMenuItem(
-                `${a.done ? a.icon : '🔒'}  ${a.title}`, {reactive: false});
+            let text = `${a.done ? a.icon : '🔒'}  ${a.title}`;
+            if (!a.done && a.target)
+                text += `  ${bar(a.value / a.target, 8)} ${Math.floor(a.value)}/${a.target} ${a.unit}`;
+            const item = new PopupMenu.PopupMenuItem(text, {reactive: false});
             if (!a.done)
                 item.label.opacity = 150;
             this._achMenu.addMenuItem(item);

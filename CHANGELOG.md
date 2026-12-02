@@ -2,6 +2,15 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.5.0 – 02.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
+
+- Gamification ist jetzt ein Langzeitprojekt über mehrere hundert Stunden: Level n braucht 12·n·(n−1) XP (Level 10 nach 18 h, Level 30 nach 174 h, Level 50 nach 490 h), die Ränge sind entsprechend verteilt.
+- 30 neue, schwerere Erfolge über Wochen und Monate: 10 bis 500 Stunden, 50/150 h je App, 10 bis 250 Tage mit Tagesziel, Serien bis 365 Tage, 90 min und 3 h am Stück, 10 h pro Woche, 30 h pro Monat, Allrounder, Frühaufsteher, Nachteule und Wochenend-Held je an 10 Tagen bzw. Wochenenden.
+- Fortschritt bei gesperrten Erfolgen (z. B. `37/100 h`) und der nächste Rang stehen im Menü und in `lernsperre level`.
+- Deine Lernminuten, Tage und Serien bleiben erhalten. Die bisherigen leichten Erfolge und ihre Extra-XP entfallen, Erfolge nach den neuen Regeln, die du schon geschafft hast, werden ohne Pop-up freigeschaltet. Dein Level wird dadurch niedriger.
+
 ## 0.4.0 – 01.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
