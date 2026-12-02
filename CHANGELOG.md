@@ -2,6 +2,13 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.5.1 – 02.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
+
+- Neu: Gamification zurücksetzen, z. B. um nach 0.5.0 mit der höheren Schwierigkeit bei Level 1 anzufangen. Im Menü unter ⭐ Level „Fortschritt zurücksetzen …“ (mit Bestätigungsdialog) oder `lernsperre level reset` (fragt nach, `--ja` überspringt die Frage).
+- Zurückgesetzt werden XP, Level, Serien und Erfolge. Restzeit und Sperre bleiben, der alte Stand wird in `state.db` gesichert.
+
 ## 0.5.0 – 02.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).

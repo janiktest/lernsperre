@@ -52,7 +52,7 @@ Die Emojis kannst du in den Einstellungen ändern.
 | Pause beenden | zählt sofort wieder |
 | Bonuszeit durch Lernen | Schalter: Ist er an, bringen freiwillig beantwortete Karten mehr erlaubte Zeit (siehe unten) |
 | Gamification (Level & Pop-ups) | Schalter: Level, Serien, Erfolge und Pop-ups an oder aus (siehe Abschnitt 5) |
-| ⭐ Level 7 · … ▸ | XP bis zum nächsten Level, Tagesziel, Serie, alle Erfolge und „Pop-ups ansehen“ |
+| ⭐ Level 7 · … ▸ | XP bis zum nächsten Level, Tagesziel, Serie, alle Erfolge, „Pop-ups ansehen“ und „Fortschritt zurücksetzen …“ |
 | Zähler zurücksetzen | die erlaubte Zeit beginnt von vorn |
 | Einstellungen | öffnet die Einstellungsdatei im Texteditor |
 | Anleitung | diese Seite |
@@ -175,6 +175,8 @@ Bei noch gesperrten Erfolgen zeigen Menü und `lernsperre level` den Fortschritt
 
 **Dein Stand:** im Menü unter ⭐ Level oder ausführlich mit `lernsperre level` (inkl. der letzten 7 Tage und aller Erfolge).
 
+**Neu anfangen:** „Fortschritt zurücksetzen …“ im Menü unter ⭐ Level (mit Bestätigungsdialog) oder `lernsperre level reset` (fragt nach, ohne Rückfrage: `--ja`). XP, Level, Serien und Erfolge stehen danach auf null, Restzeit und Sperre bleiben unberührt. Der alte Stand wird als `game_backup_<Zeit>` in `state.db` gesichert.
+
 | Einstellung | Standard | Bedeutung |
 | --- | --- | --- |
 | `gamification` | `true` | an/aus |
@@ -283,6 +285,7 @@ lernsperre resume          Pause beenden
 lernsperre bonus an|aus    Bonuszeit durch freiwilliges Lernen an- oder ausschalten
 lernsperre level           Gamification: Level, XP, Tagesziel, Serie, Erfolge, letzte 7 Tage
 lernsperre level demo      die Pop-ups einmal zeigen
+lernsperre level reset     XP, Level, Serien und Erfolge auf null setzen (mit Sicherheitsabfrage)
 lernsperre gamification an|aus
                            Gamification an- oder ausschalten
 lernsperre reset           Zähler zurücksetzen bzw. Sperre aufheben (Notfall)

@@ -13,7 +13,7 @@ _lernsperre() {
     elif [ "$COMP_CWORD" -eq 2 ] && [ "$prev" = "gamification" ]; then
         COMPREPLY=($(compgen -W "an aus" -- "$cur"))
     elif [ "$COMP_CWORD" -eq 2 ] && [ "$prev" = "level" ]; then
-        COMPREPLY=($(compgen -W "demo" -- "$cur"))
+        COMPREPLY=($(compgen -W "demo reset" -- "$cur"))
     elif [ "$COMP_CWORD" -eq 2 ] && [ "$prev" = "reset-config" ]; then
         COMPREPLY=($(compgen -W "--behalten" -- "$cur"))
     elif [ "$COMP_CWORD" -eq 2 ] && [ "$prev" = "use-anki" ]; then

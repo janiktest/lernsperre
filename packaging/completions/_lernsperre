@@ -31,7 +31,7 @@ elif [[ $words[2] == bonus ]]; then
 elif [[ $words[2] == gamification ]]; then
   _values 'Gamification' an aus
 elif [[ $words[2] == level ]]; then
-  _values 'Option' demo
+  _values 'Option' demo reset
 elif [[ $words[2] == reset-config ]]; then
   _values 'Option' '--behalten[deine Werte und Ziele behalten]'
 fi

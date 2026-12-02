@@ -16,7 +16,9 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -36,6 +38,7 @@ const IFACE_XML = `
     <method name="SetBonus"><arg type="b" name="on" direction="in"/></method>
     <method name="SetGamification"><arg type="b" name="on" direction="in"/></method>
     <method name="DemoPopup"/>
+    <method name="ResetGame"/>
     <method name="Quit"/>
     <signal name="StateChanged"><arg type="s" name="state_json"/></signal>
     <signal name="Celebrate"><arg type="s" name="popup_json"/></signal>
@@ -354,6 +357,29 @@ export default class LernSperreExtension extends Extension {
         }
     }
 
+    _confirmResetGame() {
+        const g = this._state?.game;
+        const done = (g?.achievements ?? []).filter(a => a.done).length;
+        const dialog = new ModalDialog.ModalDialog({destroyOnClose: true});
+        dialog.contentLayout.add_child(new Dialog.MessageDialogContent({
+            title: 'Gamification zurücksetzen?',
+            description: `Level ${g?.level ?? '?'}, ${g?.xp ?? 0} XP, ${done} Erfolge und deine Serie ` +
+                'werden auf null gesetzt. Du startest wieder bei Level 1. ' +
+                'Der alte Stand bleibt als Sicherung in state.db.',
+        }));
+        dialog.setButtons([
+            {label: 'Abbrechen', action: () => dialog.close(), key: Clutter.KEY_Escape, isDefault: true},
+            {
+                label: 'Zurücksetzen',
+                action: () => {
+                    dialog.close();
+                    this._proxy?.ResetGameRemote(() => {});
+                },
+            },
+        ]);
+        dialog.open();
+    }
+
     _onCelebrate(json) {
         let popup;
         try {
@@ -588,6 +614,9 @@ export default class LernSperreExtension extends Extension {
         const demo = new PopupMenu.PopupMenuItem('Pop-ups ansehen');
         demo.connect('activate', () => this._proxy?.DemoPopupRemote(() => {}));
         this._gameMenu.menu.addMenuItem(demo);
+        const reset = new PopupMenu.PopupMenuItem('Fortschritt zurücksetzen …');
+        reset.connect('activate', () => this._confirmResetGame());
+        this._gameMenu.menu.addMenuItem(reset);
         this._indicator.menu.addMenuItem(this._gameMenu);
 
         this._resetItem = new PopupMenu.PopupMenuItem('Zähler zurücksetzen');
