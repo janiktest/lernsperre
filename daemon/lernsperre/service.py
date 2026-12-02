@@ -37,6 +37,7 @@ IFACE_XML = f"""
     <method name="SetBonus"><arg type="b" name="on" direction="in"/></method>
     <method name="SetGamification"><arg type="b" name="on" direction="in"/></method>
     <method name="DemoPopup"/>
+    <method name="ResetGame"/>
     <method name="Quit"/>
     <signal name="StateChanged"><arg type="s" name="state_json"/></signal>
     <signal name="Celebrate"><arg type="s" name="popup_json"/></signal>
@@ -185,6 +186,9 @@ class Service:
                     invocation.return_dbus_error(f"{IFACE}.ConfigError", self.config_error)
                     return
                 self._emit_state()
+                invocation.return_value(None)
+            elif method == "ResetGame":
+                self._reset_game()
                 invocation.return_value(None)
             elif method == "DemoPopup":
                 for i, p in enumerate(demo_popups()):
@@ -406,6 +410,17 @@ class Service:
         else:
             self._notify(f"{popup.icon} {popup.title}", popup.text)
         return False
+
+    def _reset_game(self) -> None:
+        """XP, Level, Serien und Erfolge auf null. Der alte Stand bleibt als Sicherung in state.db."""
+        now = time.time()
+        self.store.set(f"game_backup_{int(now)}", json.dumps(self.game.state_dict()))
+        self.game = Game(self.cfg.daily_goal_minutes)
+        self._save_game()
+        self.store.log("game_reset")
+        log.info("Gamification zurückgesetzt (Sicherung: game_backup_%d)", int(now))
+        self._notify("Gamification zurückgesetzt", "Level 1, neues Spiel. Viel Erfolg auf dem Weg zur Legende!")
+        self._emit_state()
 
     def _save_game(self) -> None:
         self.store.set("game", json.dumps(self.game.state_dict()))

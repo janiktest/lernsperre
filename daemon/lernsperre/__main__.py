@@ -19,6 +19,7 @@ LernSperre – Befehle
   lernsperre bonus an|aus    Bonuszeit durch freiwilliges Lernen an- oder ausschalten
   lernsperre level           Gamification: Level, XP, Tagesziel, Serie, Erfolge, letzte 7 Tage
   lernsperre level demo      die Pop-ups einmal zeigen
+  lernsperre level reset     XP, Level, Serien und Erfolge auf null setzen (mit Sicherheitsabfrage)
   lernsperre gamification an|aus
                              Gamification (Level, Pop-ups) an- oder ausschalten
   lernsperre reset           Zähler zurücksetzen bzw. Sperre aufheben (Notfall)
@@ -134,7 +135,8 @@ def main(argv: list[str] | None = None) -> None:
                  "config", "quit", "start", "json", "hilfe", "help", "detect-ankis", "use-anki", "reset-config", "bonus",
                  "level", "gamification"],
     )
-    ap.add_argument("arg", nargs="?", default=None, help="Minuten für pause, Nummer für use-anki, an/aus für bonus und gamification, demo für level")
+    ap.add_argument("arg", nargs="?", default=None, help="Minuten für pause, Nummer für use-anki, an/aus für bonus und gamification, demo oder reset für level")
+    ap.add_argument("--ja", action="store_true", help="bei level reset: ohne Rückfrage")
     ap.add_argument("--behalten", action="store_true", help="bei reset-config: eigene Werte und Ziele übernehmen")
     args = ap.parse_args(argv)
     args.number = None
@@ -262,6 +264,27 @@ def main(argv: list[str] | None = None) -> None:
             _call("DemoPopup")
             print("Pop-ups werden gezeigt")
             return
+        if args.arg == "reset":
+            (raw,) = _call("GetState")
+            g = json.loads(raw).get("game") or {}
+            done = sum(1 for a in g.get("achievements", []) if a["done"])
+            mins = sum((g.get("total_minutes") or {}).values())
+            print(f"Das setzt deine Gamification komplett zurück: Level {g.get('level', '?')}, "
+                  f"{g.get('xp', 0)} XP, {mins / 60:.1f} h, {done} Erfolge, Serie {g.get('streak', 0)}.")
+            print("Danach startest du bei Level 1. Der alte Stand bleibt als Sicherung in state.db.")
+            if not args.ja:
+                if not sys.stdin.isatty():
+                    print("Ohne Terminal bitte: lernsperre level reset --ja", file=sys.stderr)
+                    sys.exit(1)
+                if input("Zum Bestätigen ja eintippen: ").strip().lower() != "ja":
+                    print("Abgebrochen, nichts geändert.")
+                    return
+            _call("ResetGame")
+            print("Zurückgesetzt. Willkommen bei Level 1!")
+            return
+        if args.arg not in (None, "demo", "reset"):
+            print("Bitte: lernsperre level, lernsperre level demo oder lernsperre level reset", file=sys.stderr)
+            sys.exit(1)
         (raw,) = _call("GetState")
         print(format_level(json.loads(raw).get("game") or {}), end="")
     elif args.command in ("resume", "quit"):
