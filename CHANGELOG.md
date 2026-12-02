@@ -2,6 +2,16 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.4.0 – 01.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
+
+- Neu: Gamification (Standard an, abschaltbar im Menü, mit `lernsperre gamification an|aus` oder `gamification = false`). Aktive Minuten in Anki und Saber bringen XP und Level mit Rängen, ein Tagesziel (`daily_goal_minutes`, Standard 30) baut eine Serie 🔥 auf, dazu 20 Erfolge. Keine Strafen, eine gerissene Serie beginnt einfach neu.
+- Pop-ups oben in der Mitte bei Level-up (mit Konfetti), Erfolgen und Tagesziel. Vorschau: „Pop-ups ansehen“ im Menü oder `lernsperre level demo`. Abschaltbar mit `gamification_popups = false`.
+- Anki zählt als aktiv, wenn es vorne ist und die letzte Antwort höchstens `idle_seconds` her ist. Saber zählt, wenn es vorne ist und in den letzten `saber_idle_seconds` getippt, geschrieben oder die Maus bewegt wurde (Eingabezeit von GNOME).
+- Level im Panel (`⭐7`, abschaltbar mit `show_level = false`), Details im Menü und mit `lernsperre level`.
+- Die neuen Einstellungen werden automatisch in deine Datei eingefügt.
+
 ## 0.3.0 – 24.11.2026
 
 **Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).

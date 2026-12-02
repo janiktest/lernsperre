@@ -52,6 +52,20 @@ pause_media_on_lock = true
 bonus_cards = 10       # so viele Karten ...
 bonus_minutes = 5      # ... bringen so viele Minuten
 
+# --- Gamification: Level, Serien und Erfolge ------------------------------
+
+# Aktive Minuten in Anki und Saber bringen XP und Level, dazu kleine Pop-ups.
+# An/aus auch im Panel-Menü („Gamification“) oder mit `lernsperre gamification an|aus`.
+# Aktiv heißt: Anki ist vorne und die letzte Antwort ist höchstens idle_seconds her,
+# bzw. Saber ist vorne und du hast in den letzten saber_idle_seconds getippt,
+# geschrieben oder die Maus bewegt. Deinen Stand zeigt `lernsperre level`.
+gamification = true
+daily_goal_minutes = 30       # Tagesziel; an Tagen in Folge erreicht = Serie 🔥
+gamification_popups = true    # Pop-ups bei Level-up, Erfolgen und Tagesziel
+show_level = true             # Level oben im Panel anzeigen (⭐ 7)
+saber_idle_seconds = 60
+saber_app_ids = ["com.adilhanney.saber", "saber"]
+
 # --- Pausieren ---------------------------------------------------------------
 
 # Auswahl im Menü „Pausieren“ (Minuten). Während einer Sperre geht Pausieren nicht.
@@ -148,6 +162,12 @@ class Config:
     show_time: bool = True
     bonus_cards: int = 10
     bonus_minutes: float = 5
+    gamification: bool = True
+    daily_goal_minutes: float = 30
+    gamification_popups: bool = True
+    show_level: bool = True
+    saber_idle_seconds: float = 60
+    saber_app_ids: list[str] = field(default_factory=lambda: ["com.adilhanney.saber", "saber"])
     editor: str = ""
     anki_app_ids: list[str] = field(default_factory=lambda: ["net.ankiweb.Anki", "anki"])
     anki_desktop_id: str = "net.ankiweb.Anki.desktop"
@@ -188,6 +208,8 @@ def parse_config(text: str) -> Config:
         "pause_media_on_lock", "pause_minutes",
         "icon_free", "icon_locked", "icon_paused", "icon_learning",
         "icon_learning_paused", "show_time", "editor", "bonus_cards", "bonus_minutes",
+        "gamification", "daily_goal_minutes", "gamification_popups", "show_level",
+        "saber_idle_seconds", "saber_app_ids",
         "anki_app_ids", "anki_desktop_id", "anki_collection", "anki_launch",
     ):
         if key in raw:
@@ -199,6 +221,9 @@ def parse_config(text: str) -> Config:
         cfg.learn_minutes = 5.0
     cfg.bonus_cards = max(1, int(cfg.bonus_cards))
     cfg.bonus_minutes = max(0.0, float(cfg.bonus_minutes))
+    cfg.gamification = bool(cfg.gamification)
+    cfg.daily_goal_minutes = max(0.0, float(cfg.daily_goal_minutes))
+    cfg.saber_idle_seconds = max(5.0, float(cfg.saber_idle_seconds))
     cfg.pause_minutes = [int(m) for m in cfg.pause_minutes if int(m) > 0]
     return cfg
 
@@ -289,6 +314,14 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
         cfg = parse_config(updated)
     return cfg
 
+
+def set_gamification(on: bool, path: Path = CONFIG_FILE) -> None:
+    """Schaltet `gamification` in der Einstellungsdatei um, der Rest bleibt, wie er ist."""
+    from .detect import set_options
+
+    load_config(path)  # legt die Datei an und ergänzt fehlende Optionen
+    text = path.read_text(encoding="utf-8")
+    path.write_text(set_options(text, {"gamification": "true" if on else "false"}), encoding="utf-8")
 
 
 def _toml_value(v) -> str:

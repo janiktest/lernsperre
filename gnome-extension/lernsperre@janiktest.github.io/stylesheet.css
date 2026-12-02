@@ -58,3 +58,61 @@
 .lernsperre-emergency:hover {
   color: #ffffff;
 }
+
+/* --- Gamification-Pop-ups --- */
+.lernsperre-popup {
+  spacing: 14px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background-color: rgba(30, 30, 44, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.lernsperre-popup-level_up {
+  background-gradient-direction: horizontal;
+  background-gradient-start: rgba(88, 60, 170, 0.97);
+  background-gradient-end: rgba(36, 104, 200, 0.97);
+}
+
+.lernsperre-popup-achievement {
+  border: 1px solid rgba(255, 200, 90, 0.7);
+}
+
+.lernsperre-popup-daily_goal {
+  background-gradient-direction: horizontal;
+  background-gradient-start: rgba(200, 80, 40, 0.97);
+  background-gradient-end: rgba(220, 140, 40, 0.97);
+}
+
+.lernsperre-popup-icon {
+  font-size: 36px;
+}
+
+.lernsperre-popup-title {
+  font-size: 17px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.lernsperre-popup-text {
+  font-size: 14px;
+  color: #e6e6f0;
+}
+
+.lernsperre-popup-track {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.lernsperre-popup-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #ffd65a;
+}
+
+.lernsperre-confetti {
+  font-size: 22px;
+}

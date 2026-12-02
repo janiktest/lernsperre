@@ -36,6 +36,7 @@ Oben rechts in der GNOME-Leiste, links neben WLAN, Lautstärke und Akku, steht L
 | `🔒 4:12 ▶` | gesperrt, Lernzeit läuft gerade |
 | `🔒 4:12 ⏸` | gesperrt, Lernzeit wartet (Anki nicht vorne oder keine Karte beantwortet) |
 | `🔒 7/20` | gesperrt, 7 von 20 Karten beantwortet (Karten-Modus) |
+| `⏳ 12:34 ⭐7` | dazu dein Level, wenn Gamification an ist (abschaltbar mit `show_level = false`) |
 | `LS –` | LernSperre läuft nicht |
 
 Die Emojis kannst du in den Einstellungen ändern.
@@ -50,6 +51,8 @@ Die Emojis kannst du in den Einstellungen ändern.
 | Pausieren ▸ 15 / 30 / 60 Minuten | in dieser Zeit wird nichts gezählt (nicht während einer Sperre) |
 | Pause beenden | zählt sofort wieder |
 | Bonuszeit durch Lernen | Schalter: Ist er an, bringen freiwillig beantwortete Karten mehr erlaubte Zeit (siehe unten) |
+| Gamification (Level & Pop-ups) | Schalter: Level, Serien, Erfolge und Pop-ups an oder aus (siehe Abschnitt 5) |
+| ⭐ Level 7 · … ▸ | XP bis zum nächsten Level, Tagesziel, Serie, alle Erfolge und „Pop-ups ansehen“ |
 | Zähler zurücksetzen | die erlaubte Zeit beginnt von vorn |
 | Einstellungen | öffnet die Einstellungsdatei im Texteditor |
 | Anleitung | diese Seite |
@@ -122,7 +125,43 @@ Unten auf dem Overlay ist **„Notfall: Sperre aufheben“**. Zweimal klicken he
 
 ---
 
-## 5. Einstellungen
+## 5. Gamification: Level, Serien und Erfolge
+
+Freiwillig und ohne Strafen: Jede Minute, in der du **aktiv** in Anki oder Saber lernst, bringt 1 XP. Mit genug XP steigst du im Level, ab und zu gibt es einen neuen Rang (🌱 Neuling → 🃏 Karteikarten-Knappe → 🥷 Notiz-Ninja → 🧭 Wissens-Wanderer → 🧙 Gedächtnis-Magier → ⚒️ Synapsen-Schmied → 🏆 Lern-Legende → 👑 Großmeister des Wissens → 🚀 Unaufhaltsam).
+
+An- und ausschalten: Schalter **„Gamification (Level & Pop-ups)“** im Menü, `lernsperre gamification an|aus` oder `gamification = true/false` in den Einstellungen. Ausschalten löscht nichts, dein Stand bleibt gespeichert.
+
+**Was als aktiv zählt**
+
+| App | aktiv, wenn … |
+| --- | --- |
+| Anki | Anki vorne ist und deine letzte beantwortete Karte höchstens `idle_seconds` (60 s) her ist, genau wie bei der Lernzeit in der Sperre. Dazu liest LernSperre nur lesend `revlog`, und zwar nur, solange Anki vorne ist (bei offenem Anki über die Kopie in `~/.cache/lernsperre`). |
+| Saber | Saber vorne ist und du in den letzten `saber_idle_seconds` (60 s) etwas eingegeben hast: Tippen, Stift oder Maus. Die Zeit seit der letzten Eingabe kommt von GNOME selbst (`org.gnome.Mutter.IdleMonitor`), Inhalte werden nicht gelesen. Kann GNOME sie nicht liefern, zählt Saber, solange es vorne ist. |
+
+Saber wird an der App-ID `com.adilhanney.saber` (Flatpak) bzw. `saber` erkannt (`saber_app_ids`). Steht bei dir etwas anderes, zeigt `lernsperre status` in der Zeile „Vorderes Fenster“, was du eintragen musst. Eine Pause von bis zu 3 Minuten unterbricht eine Lerneinheit nicht.
+
+**Level:** Level n braucht insgesamt 5·n·(n−1) XP. Level 2 nach 10 min, Level 5 nach 100 min, Level 10 nach 7,5 h, Level 20 nach knapp 32 h.
+
+**Tagesziel und Serie 🔥:** Schaffst du `daily_goal_minutes` (Standard 30) an einem Tag, gibt es ein Pop-up. An aufeinanderfolgenden Tagen wächst deine Serie. Reißt sie, beginnt einfach eine neue, dein Rekord bleibt.
+
+**Erfolge (20):** z. B. 🍅 Pomodoro (25 min am Stück), 🌊 Im Flow (60 min), 🏃 Marathon (2 h), 🔀 Allrounder (an einem Tag je 10 min Anki und Saber), 🌅 Frühaufsteher, 🦉 Nachteule, 🏖️ Wochenend-Held, ✌️ Doppelt hält besser, 🔄 Comeback, 🔥 Serien von 3, 7, 30 und 100 Tagen und Meilensteine von 1 bis 100 Stunden. Jeder Erfolg bringt Extra-XP.
+
+**Pop-ups:** Level-ups (mit Fortschrittsbalken und Konfetti), Erfolge und das Tagesziel erscheinen oben in der Mitte und verschwinden nach ein paar Sekunden, ein Klick schließt sie sofort. Wie sie aussehen, zeigt „Pop-ups ansehen“ im Menü oder `lernsperre level demo`. Ohne Pop-ups: `gamification_popups = false`. Läuft die GNOME-Erweiterung nicht, kommen sie als normale Benachrichtigung.
+
+**Dein Stand:** im Menü unter ⭐ Level oder ausführlich mit `lernsperre level` (inkl. der letzten 7 Tage und aller Erfolge).
+
+| Einstellung | Standard | Bedeutung |
+| --- | --- | --- |
+| `gamification` | `true` | an/aus |
+| `daily_goal_minutes` | `30` | Tagesziel in Minuten (0 = kein Tagesziel) |
+| `gamification_popups` | `true` | Pop-ups zeigen |
+| `show_level` | `true` | `⭐7` oben im Panel |
+| `saber_idle_seconds` | `60` | so lange nach der letzten Eingabe zählt Saber noch |
+| `saber_app_ids` | `["com.adilhanney.saber", "saber"]` | woran Saber erkannt wird |
+
+---
+
+## 6. Einstellungen
 
 Menü → **Einstellungen** öffnet `~/.config/lernsperre/config.toml` im Texteditor (oder im Terminal: `lernsperre edit`). **Nach dem Speichern werden die Änderungen automatisch übernommen**, ein Neustart ist nicht nötig. Ist die Datei fehlerhaft, gibt es eine Benachrichtigung, und die alten Einstellungen bleiben aktiv.
 
@@ -206,7 +245,7 @@ Titel, App-ID und WM_CLASS des Fensters, das gerade vorne ist, zeigt `lernsperre
 
 ---
 
-## 6. Befehle im Terminal
+## 7. Befehle im Terminal
 
 Tipp: `lernsperre ` tippen und zweimal **Tab** drücken, dann werden alle Befehle vorgeschlagen.
 
@@ -217,6 +256,10 @@ lernsperre lock            Sperre jetzt aktivieren
 lernsperre pause [MIN]     MIN Minuten pausieren (Standard 30, nicht während einer Sperre)
 lernsperre resume          Pause beenden
 lernsperre bonus an|aus    Bonuszeit durch freiwilliges Lernen an- oder ausschalten
+lernsperre level           Gamification: Level, XP, Tagesziel, Serie, Erfolge, letzte 7 Tage
+lernsperre level demo      die Pop-ups einmal zeigen
+lernsperre gamification an|aus
+                           Gamification an- oder ausschalten
 lernsperre reset           Zähler zurücksetzen bzw. Sperre aufheben (Notfall)
 lernsperre edit            Einstellungen im Texteditor öffnen
 lernsperre detect-ankis    alle Anki-Installationen suchen
@@ -244,19 +287,19 @@ gnome-extensions enable lernsperre@janiktest.github.io      # Erweiterung einsch
 
 ---
 
-## 7. Wo liegt was?
+## 8. Wo liegt was?
 
 | Pfad | Inhalt |
 | --- | --- |
 | `~/.config/lernsperre/config.toml` | deine Einstellungen |
-| `~/.local/share/lernsperre/state.db` | Zähler und Ereignisse (SQLite) |
+| `~/.local/share/lernsperre/state.db` | Zähler, Ereignisse und dein Gamification-Stand (SQLite) |
 | `/usr/lib/lernsperre/` | Programm |
 | `/usr/share/gnome-shell/extensions/lernsperre@janiktest.github.io/` | GNOME-Erweiterung |
 | `/usr/lib/systemd/user/lernsperre.service` | Autostart beim Anmelden |
 
 ---
 
-## 8. Probleme
+## 9. Probleme
 
 | Problem | Lösung |
 | --- | --- |

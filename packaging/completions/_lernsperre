@@ -7,6 +7,8 @@ cmds=(
   'pause:Zählen pausieren (Minuten)'
   'resume:Pause beenden'
   'bonus:Bonuszeit durch Lernen an/aus'
+  'level:Level, Serie und Erfolge anzeigen'
+  'gamification:Gamification an/aus'
   'reset:Zähler zurücksetzen / Sperre aufheben'
   'edit:Einstellungen im Texteditor öffnen'
   'config:Pfad der Einstellungsdatei'
@@ -26,6 +28,10 @@ elif [[ $words[2] == pause ]]; then
   _values 'Minuten' 15 30 60
 elif [[ $words[2] == bonus ]]; then
   _values 'Bonuszeit' an aus
+elif [[ $words[2] == gamification ]]; then
+  _values 'Gamification' an aus
+elif [[ $words[2] == level ]]; then
+  _values 'Option' demo
 elif [[ $words[2] == reset-config ]]; then
   _values 'Option' '--behalten[deine Werte und Ziele behalten]'
 fi

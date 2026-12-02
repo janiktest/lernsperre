@@ -15,6 +15,7 @@ Wichtige Dateien im Dienst:
 - `engine.py` – die Logik (Zählen, Sperren, Entsperren, Pause), ohne D-Bus, gut testbar
 - `service.py` – D-Bus, MPRIS, Benachrichtigungen, Takt
 - `anki.py` – lesender Zugriff auf die Anki-Sammlung
+- `gamification.py` – XP, Level, Serien, Erfolge (ohne D-Bus, gut testbar). Welche App gerade aktiv ist, entscheidet `Service.active_app` in `service.py`; Pop-ups gehen als D-Bus-Signal `Celebrate` an die Erweiterung, ohne Erweiterung als Benachrichtigung
 - `detect.py` – `detect-ankis` / `use-anki`
 - `config.py` – Einstellungen und Standardwerte
 

@@ -17,6 +17,10 @@ LernSperre – Befehle
   lernsperre pause [MIN]     Zählen für MIN Minuten pausieren (Standard 30, nicht während einer Sperre)
   lernsperre resume          Pause beenden
   lernsperre bonus an|aus    Bonuszeit durch freiwilliges Lernen an- oder ausschalten
+  lernsperre level           Gamification: Level, XP, Tagesziel, Serie, Erfolge, letzte 7 Tage
+  lernsperre level demo      die Pop-ups einmal zeigen
+  lernsperre gamification an|aus
+                             Gamification (Level, Pop-ups) an- oder ausschalten
   lernsperre reset           Zähler zurücksetzen bzw. Sperre aufheben (Notfall)
   lernsperre edit            Einstellungen im Texteditor öffnen
   lernsperre detect-ankis    alle Anki-Installationen suchen (Flatpak, Snap, deb, Installer, pip, AppImage)
@@ -68,6 +72,45 @@ def _fmt(sec: float) -> str:
     return f"{sec // 60}:{sec % 60:02d}"
 
 
+def _bar(frac: float, width: int = 20) -> str:
+    full = max(0, min(width, round(frac * width)))
+    return "▰" * full + "▱" * (width - full)
+
+
+def format_level(g: dict) -> str:
+    if not g:
+        return "Diese LernSperre-Version kennt noch keine Gamification.\n"
+    lines = []
+    if not g.get("enabled"):
+        lines.append("Gamification ist aus. Einschalten: lernsperre gamification an\n")
+    lines.append(f"⭐ Level {g['level']} – {g['rank_icon']} {g['rank']}")
+    lines.append(f"   {_bar(g['progress'])} {g['level_xp']}/{g['level_need']} XP bis Level {g['level'] + 1} (gesamt {g['xp']} XP)")
+    goal = g["goal_minutes"]
+    today = g["today_minutes"]
+    if goal:
+        done = " ✓" if today >= goal else ""
+        lines.append(f"🎯 Heute {today:g} von {goal:g} min{done}  (Anki {g['today']['anki']:g}, Saber {g['today']['saber']:g})")
+    streak = g["streak"]
+    lines.append(f"🔥 Serie: {streak} {'Tag' if streak == 1 else 'Tage'} (Rekord {g['best_streak']})")
+    tot = g["total_minutes"]
+    lines.append(f"⏱️  Gesamt: Anki {tot['anki'] / 60:.1f} h, Saber {tot['saber'] / 60:.1f} h · längste Lerneinheit {g['best_session_minutes']:g} min")
+    if g.get("active_app"):
+        lines.append(f"▶  Zählt gerade: {'Anki' if g['active_app'] == 'anki' else 'Saber'} (laufende Einheit {g['session_minutes']:g} min)")
+    week = g.get("week") or []
+    if week:
+        top = max([m for _, m in week] + [goal or 1, 1])
+        lines.append("\nLetzte 7 Tage:")
+        for name, m in week:
+            lines.append(f"   {name} {_bar(m / top, 15)} {m:.0f} min")
+    ach = g.get("achievements") or []
+    done = [a for a in ach if a["done"]]
+    lines.append(f"\nErfolge ({len(done)}/{len(ach)}):")
+    for a in ach:
+        mark = a["icon"] if a["done"] else "🔒"
+        lines.append(f"   {mark} {a['title']} – {a['text']}")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(
         prog="lernsperre", description="LernSperre – Ablenkung sperren, in Anki lernen.",
@@ -76,13 +119,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument(
         "command", nargs="?", default="status",
         choices=["run", "status", "lock", "pause", "resume", "reset", "reload", "edit",
-                 "config", "quit", "start", "json", "hilfe", "help", "detect-ankis", "use-anki", "reset-config", "bonus"],
+                 "config", "quit", "start", "json", "hilfe", "help", "detect-ankis", "use-anki", "reset-config", "bonus",
+                 "level", "gamification"],
     )
-    ap.add_argument("arg", nargs="?", default=None, help="Minuten für pause, Nummer für use-anki, an/aus für bonus")
+    ap.add_argument("arg", nargs="?", default=None, help="Minuten für pause, Nummer für use-anki, an/aus für bonus und gamification, demo für level")
     ap.add_argument("--behalten", action="store_true", help="bei reset-config: eigene Werte und Ziele übernehmen")
     args = ap.parse_args(argv)
     args.number = None
-    if args.arg is not None and args.command != "bonus":
+    if args.arg is not None and args.command not in ("bonus", "gamification", "level"):
         try:
             args.number = int(args.arg)
         except ValueError:
@@ -189,6 +233,25 @@ def main(argv: list[str] | None = None) -> None:
         on = args.arg in ("an", "on")
         _call("SetBonus", GLib.Variant("(b)", (on,)))
         print("Bonuszeit an" if on else "Bonuszeit aus")
+    elif args.command == "gamification":
+        import gi
+
+        gi.require_version("GLib", "2.0")
+        from gi.repository import GLib
+
+        if args.arg not in ("an", "aus", "on", "off"):
+            print("Bitte: lernsperre gamification an  oder  lernsperre gamification aus", file=sys.stderr)
+            sys.exit(1)
+        on = args.arg in ("an", "on")
+        _call("SetGamification", GLib.Variant("(b)", (on,)))
+        print("Gamification an – viel Spaß beim Leveln!" if on else "Gamification aus (dein Stand bleibt gespeichert)")
+    elif args.command == "level":
+        if args.arg == "demo":
+            _call("DemoPopup")
+            print("Pop-ups werden gezeigt")
+            return
+        (raw,) = _call("GetState")
+        print(format_level(json.loads(raw).get("game") or {}), end="")
     elif args.command in ("resume", "quit"):
         _call({"resume": "Resume", "quit": "Quit"}[args.command])
         print("OK")
@@ -246,6 +309,10 @@ def main(argv: list[str] | None = None) -> None:
             print(f"Vorderes Fenster: {fw['title']} (App-ID: {fw['app_id'] or '–'}, WM_CLASS: {fw['wm_class'] or '–'})")
         for p in s["players"]:
             print(f"Wiedergabe: {p['name']} – {'läuft' if p['playing'] else 'pausiert'} – {p['title']}")
+        g = s.get("game") or {}
+        if g.get("enabled"):
+            print(f"Level {g['level']} ({g['rank']}), heute {g['today_minutes']:g}/{g['goal_minutes']:g} min, "
+                  f"Serie {g['streak']} – mehr mit: lernsperre level")
         print("\nAlle Befehle: lernsperre hilfe (oder: lernsperre + zweimal Tab)")
 
 
