@@ -11,7 +11,7 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
-from . import __version__  # noqa: E402
+from . import __version__, extension  # noqa: E402
 from .anki import AnkiActivity, resolve_launch  # noqa: E402
 from .config import CONFIG_FILE, DATA_DIR, load_config, set_gamification  # noqa: E402
 from .engine import Engine, Signals, State  # noqa: E402
@@ -111,28 +111,42 @@ class Service:
     def _try_enable_extension(self) -> bool:
         """Schaltet die GNOME-Erweiterung einmalig ein (z. B. nach Installation per .deb).
 
-        Später respektiert LernSperre es, wenn du sie selbst wieder ausschaltest.
+        Hast du sie selbst ausgeschaltet (steht in disabled-extensions), bleibt sie aus.
         """
         self._enable_tries += 1
         try:
             info = self.conn.call_sync(
-                "org.gnome.Shell.Extensions", "/org/gnome/Shell", "org.gnome.Shell.Extensions",
+                extension.SHELL_BUS, extension.SHELL_PATH, extension.SHELL_IFACE,
                 "GetExtensionInfo", GLib.Variant("(s)", (EXTENSION_UUID,)),
-                GLib.VariantType("(a{sv})"), Gio.DBusCallFlags.NONE, 2000, None,
+                GLib.VariantType("(a{sv})"), Gio.DBusCallFlags.NO_AUTO_START, 2000, None,
             ).unpack()[0]
-            if info:  # GNOME kennt die Erweiterung (nach Neuanmeldung)
+            action = extension.decide(EXTENSION_UUID, info, self._disabled_extensions())
+            if action == extension.ENABLE:
                 ok = self.conn.call_sync(
-                    "org.gnome.Shell.Extensions", "/org/gnome/Shell", "org.gnome.Shell.Extensions",
+                    extension.SHELL_BUS, extension.SHELL_PATH, extension.SHELL_IFACE,
                     "EnableExtension", GLib.Variant("(s)", (EXTENSION_UUID,)),
-                    GLib.VariantType("(b)"), Gio.DBusCallFlags.NONE, 2000, None,
+                    GLib.VariantType("(b)"), Gio.DBusCallFlags.NO_AUTO_START, 2000, None,
                 ).unpack()[0]
                 if ok:
-                    self.store.set("extension_auto_enabled", "1")
                     log.info("GNOME-Erweiterung eingeschaltet")
-                    return False
+                    action = extension.DONE
+            if action == extension.DONE:
+                self.store.set("extension_auto_enabled", "1")
+                return False
         except GLib.Error as e:
             log.debug("Erweiterung einschalten: %s", e.message)
-        return self._enable_tries < 30  # etwa 5 min lang versuchen
+        if self._enable_tries >= 30:  # etwa 2,5 min lang versuchen
+            log.info("GNOME-Erweiterung nicht automatisch eingeschaltet, nächster Versuch beim nächsten Login")
+            return False
+        return True
+
+    @staticmethod
+    def _disabled_extensions() -> list[str]:
+        source = Gio.SettingsSchemaSource.get_default()
+        schema = source.lookup("org.gnome.shell", True) if source else None
+        if schema is None or not schema.has_key("disabled-extensions"):
+            return []
+        return list(Gio.Settings.new_full(schema, None, None).get_strv("disabled-extensions"))
 
     def _on_name_lost(self, conn, name) -> None:
         log.error("D-Bus-Name %s nicht verfügbar (läuft LernSperre schon?)", name)

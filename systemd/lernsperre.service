@@ -1,6 +1,8 @@
 [Unit]
 Description=LernSperre – Ablenkung sperren, in Anki lernen
 PartOf=graphical-session.target
+# nicht in der Sitzung des Anmeldebildschirms (Benutzer gdm) starten
+ConditionUser=!@system
 After=graphical-session.target
 
 [Service]
