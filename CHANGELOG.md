@@ -2,6 +2,12 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.5.3 – 03.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden.
+
+- Behoben: Der Dienst lief unter Ubuntu 26.04 weiterhin auf dem Anmeldebildschirm. GDM nutzt dort dynamische Benutzer (`gdm-greeter`, UID ab 60578), die `ConditionUser=!@system` aus 0.5.2 nicht erfasst. `lernsperre run` beendet sich jetzt für diese Benutzer sofort.
+
 ## 0.5.2 – 03.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden.

@@ -32,3 +32,18 @@ def test_deliberately_disabled_stays_off():
 def test_unit_skips_login_screen():
     unit = (ROOT / "systemd" / "lernsperre.service").read_text()
     assert "ConditionUser=!@system" in unit.split("[Service]")[0]
+
+
+def test_login_screen_users():
+    from lernsperre.__main__ import is_login_screen
+    assert is_login_screen(120)      # klassischer Benutzer gdm
+    assert is_login_screen(60578)    # dynamischer gdm-greeter (Ubuntu 26.04)
+    assert is_login_screen(60705)
+    assert not is_login_screen(1000)
+    assert not is_login_screen(60001)  # systemd-homed-Benutzer
+
+
+def test_run_exits_on_login_screen(monkeypatch):
+    from lernsperre import __main__ as cli
+    monkeypatch.setattr(cli.os, "getuid", lambda: 60578)
+    cli.main(["run"])  # kehrt zurück, ohne den Dienst (gi) zu laden
