@@ -2,6 +2,14 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.5.2 – 03.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden.
+
+- Behoben: Nach jedem Login hat LernSperre 2,5 Minuten lang alle 5 Sekunden die Erweiterungen-App (`gjs … org.gnome.Shell.Extensions`) gestartet. Der Dienst fragt jetzt GNOME Shell direkt (Busname `org.gnome.Shell`) und startet dabei nichts mehr. Nach dem ersten erfolgreichen Login ist Ruhe.
+- Eine selbst ausgeschaltete Erweiterung bleibt aus: LernSperre schaltet sie nur bei einer frischen Installation einmal ein, nicht wenn sie in GNOMEs Liste der ausgeschalteten Erweiterungen steht.
+- Der Dienst startet nicht mehr auf dem Anmeldebildschirm (Systembenutzer wie `gdm`). Den alten Ordner `/var/lib/gdm3/seat0/config/lernsperre/` kannst du löschen, er stört aber nicht.
+
 ## 0.5.1 – 02.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
