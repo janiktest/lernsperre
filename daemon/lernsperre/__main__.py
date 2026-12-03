@@ -5,7 +5,16 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
+
+# systemd vergibt dynamische Benutzer für Anmeldebildschirme (GDM ab Ubuntu 26.04,
+# z. B. gdm-greeter) aus diesem Bereich. ConditionUser=!@system erfasst sie nicht.
+GREETER_UIDS = range(60578, 60706)
+
+
+def is_login_screen(uid: int) -> bool:
+    return uid < 1000 or uid in GREETER_UIDS
 
 
 HELP = """\
@@ -292,6 +301,9 @@ def main(argv: list[str] | None = None) -> None:
         print("OK")
     elif args.command == "run":
         logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+        if is_login_screen(os.getuid()):
+            logging.info("Anmeldebildschirm (UID %d): LernSperre läuft hier nicht", os.getuid())
+            return
         from .service import Service
 
         Service().run()
