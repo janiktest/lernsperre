@@ -2,6 +2,16 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.6.0 – 07.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
+
+- Neu: Bonuszeit durch Lern-Apps und Lern-Webseiten. Wer außerhalb einer Sperre eine Lern-App aktiv benutzt, bekommt je `app_bonus_minutes` aktive Minuten (Standard 10) `app_bonus_reward` Minuten (Standard 4) mehr erlaubte Zeit. Ohne Schalter, immer an.
+- Standardmäßig ist nur Saber eingetragen. Weitere Apps oder Webseiten (über den Fenstertitel) kommen als `[[bonus_apps]]`-Blöcke in `config.toml`.
+- Aktiv heißt: vorne und eine Eingabe in den letzten `app_bonus_idle_seconds` (60 s), wie bei Saber in der Gamification. Läuft gleichzeitig ein Ziel wie YouTube, zählt nichts.
+- Fortschritt im Menü (✍) und in `lernsperre status`, eine Benachrichtigung bei jedem Gewinn.
+- Die neuen Einstellungen und der Saber-Block werden einmalig in deine Datei eingefügt.
+
 ## 0.5.2 – 03.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden.

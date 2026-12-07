@@ -52,6 +52,18 @@ pause_media_on_lock = true
 bonus_cards = 10       # so viele Karten ...
 bonus_minutes = 5      # ... bringen so viele Minuten
 
+# --- Bonuszeit durch Lern-Apps und Lern-Webseiten -------------------------
+
+# Aktive Nutzung der Apps/Webseiten unter [[bonus_apps]] (ganz unten) bringt
+# außerhalb einer Sperre automatisch Bonuszeit, ohne Schalter:
+# je app_bonus_minutes aktive Minuten gibt es app_bonus_reward Minuten mehr erlaubte Zeit.
+# Aktiv heißt: vorne und in den letzten app_bonus_idle_seconds getippt, geschrieben
+# oder die Maus bewegt. Läuft gleichzeitig ein Ziel (z. B. YouTube), zählt nichts.
+# Aus: app_bonus_reward = 0 oder alle [[bonus_apps]] löschen.
+app_bonus_minutes = 10       # so viele aktive Minuten ...
+app_bonus_reward = 4         # ... bringen so viele Minuten
+app_bonus_idle_seconds = 60
+
 # --- Gamification: Level, Serien und Erfolge ------------------------------
 
 # Aktive Minuten in Anki und Saber bringen XP und Level, dazu kleine Pop-ups.
@@ -101,6 +113,14 @@ anki_desktop_id = "net.ankiweb.Anki.desktop"
 # Pfad zu collection.anki2. Leer = automatisch suchen (Flatpak und normale Installation)
 anki_collection = ""
 
+# Lern-Apps und Lern-Webseiten für Bonuszeit (siehe app_bonus_minutes oben).
+# Eine passt, wenn das vordere Fenster einen der `titles` im Titel hat (Webseiten in
+# Firefox: Seitentitel, z. B. titles = ["Khan Academy"]) oder die App-ID / WM_CLASS
+# einen der `apps` enthält. Weitere einfach als neuen [[bonus_apps]]-Block anhängen.
+[[bonus_apps]]
+name = "Saber"
+apps = ["com.adilhanney.saber", "saber"]
+
 # Ziele: ein Ziel passt, wenn der Fenstertitel einen der `titles` enthält,
 # die App-ID / WM_CLASS einen der `apps` enthält oder die Adresse eine der `urls`.
 # Titel mit "re:" am Anfang sind reguläre Ausdrücke.
@@ -137,6 +157,14 @@ urls = ["x.com", "twitter.com"]
 """
 
 
+_BONUS_COMMENT = "# Lern-Apps und Lern-Webseiten für Bonuszeit"
+_TARGETS_COMMENT = "# Ziele: ein Ziel passt"
+# Kopf der Datei (alle einfachen Optionen) und die Blöcke danach
+DEFAULT_HEAD = DEFAULT_CONFIG[:DEFAULT_CONFIG.index(_BONUS_COMMENT)]
+DEFAULT_BONUS_APPS = DEFAULT_CONFIG[DEFAULT_CONFIG.index(_BONUS_COMMENT):DEFAULT_CONFIG.index(_TARGETS_COMMENT)]
+DEFAULT_TARGETS_HELP = DEFAULT_CONFIG[DEFAULT_CONFIG.index(_TARGETS_COMMENT):DEFAULT_CONFIG.index("[[targets]]")]
+
+
 @dataclass
 class Target:
     name: str
@@ -168,6 +196,10 @@ class Config:
     show_level: bool = True
     saber_idle_seconds: float = 60
     saber_app_ids: list[str] = field(default_factory=lambda: ["com.adilhanney.saber", "saber"])
+    app_bonus_minutes: float = 10
+    app_bonus_reward: float = 4
+    app_bonus_idle_seconds: float = 60
+    bonus_apps: list[Target] = field(default_factory=list)
     editor: str = ""
     anki_app_ids: list[str] = field(default_factory=lambda: ["net.ankiweb.Anki", "anki"])
     anki_desktop_id: str = "net.ankiweb.Anki.desktop"
@@ -191,18 +223,21 @@ class Config:
         return "cards" if self.min_cards is not None else "time"
 
 
-def parse_config(text: str) -> Config:
-    raw = tomllib.loads(text)
-    targets = [
+def _targets(raw: dict, key: str) -> list[Target]:
+    return [
         Target(
             name=str(t.get("name", "?")),
             titles=[str(x) for x in t.get("titles", [])],
             apps=[str(x) for x in t.get("apps", [])],
             urls=[str(x) for x in t.get("urls", [])],
         )
-        for t in raw.get("targets", [])
+        for t in raw.get(key, [])
     ]
-    cfg = Config(targets=targets)
+
+
+def parse_config(text: str) -> Config:
+    raw = tomllib.loads(text)
+    cfg = Config(targets=_targets(raw, "targets"), bonus_apps=_targets(raw, "bonus_apps"))
     for key in (
         "allowed_minutes", "learn_minutes", "warn_seconds", "idle_seconds",
         "pause_media_on_lock", "pause_minutes",
@@ -210,6 +245,7 @@ def parse_config(text: str) -> Config:
         "icon_learning_paused", "show_time", "editor", "bonus_cards", "bonus_minutes",
         "gamification", "daily_goal_minutes", "gamification_popups", "show_level",
         "saber_idle_seconds", "saber_app_ids",
+        "app_bonus_minutes", "app_bonus_reward", "app_bonus_idle_seconds",
         "anki_app_ids", "anki_desktop_id", "anki_collection", "anki_launch",
     ):
         if key in raw:
@@ -221,6 +257,9 @@ def parse_config(text: str) -> Config:
         cfg.learn_minutes = 5.0
     cfg.bonus_cards = max(1, int(cfg.bonus_cards))
     cfg.bonus_minutes = max(0.0, float(cfg.bonus_minutes))
+    cfg.app_bonus_minutes = max(1.0, float(cfg.app_bonus_minutes))
+    cfg.app_bonus_reward = max(0.0, float(cfg.app_bonus_reward))
+    cfg.app_bonus_idle_seconds = max(5.0, float(cfg.app_bonus_idle_seconds))
     cfg.gamification = bool(cfg.gamification)
     cfg.daily_goal_minutes = max(0.0, float(cfg.daily_goal_minutes))
     cfg.saber_idle_seconds = max(5.0, float(cfg.saber_idle_seconds))
@@ -236,7 +275,7 @@ def add_missing_options(text: str) -> str:
     """
     # learn_minutes/min_cards darf man absichtlich auskommentieren
     present = set(tomllib.loads(text)) | {"learn_minutes", "min_cards"}
-    default_lines = DEFAULT_CONFIG.split("[[targets]]")[0].splitlines()
+    default_lines = DEFAULT_HEAD.splitlines()
     missing = []
     for i, line in enumerate(default_lines):
         key = line.split("=")[0].strip() if "=" in line and not line.lstrip().startswith("#") else ""
@@ -249,6 +288,9 @@ def add_missing_options(text: str) -> str:
             missing += comments + [line, ""]
     if not missing:
         return text
+    if "app_bonus_minutes" not in present and "bonus_apps" not in present:
+        # 0.6.0: Standard-Lern-App einmalig mitbringen. Wer sie später löscht, bekommt sie nicht wieder.
+        text = text.rstrip("\n") + "\n\n" + DEFAULT_BONUS_APPS
     block = "# --- Neu hinzugekommene Einstellungen ---\n" + "\n".join(missing) + "\n"
     lines = text.splitlines(keepends=True)
     for idx, line in enumerate(lines):
@@ -348,9 +390,8 @@ def fresh_config(keep_from: str | None = None) -> str:
     if keep_from is None:
         return DEFAULT_CONFIG
     old = tomllib.loads(upgrade_old_config(keep_from))
-    head = DEFAULT_CONFIG.partition("[[targets]]")[0]
     lines = []
-    for line in head.splitlines():
+    for line in DEFAULT_HEAD.splitlines():
         m = _OPTION_LINE.match(line)
         if m:
             key, comment = m.group("key"), m.group("comment") or ""
@@ -360,8 +401,16 @@ def fresh_config(keep_from: str | None = None) -> str:
                 line = f"# {key} = {m.group('value').strip()}{comment}"
         lines.append(line)
     text = "\n".join(lines).rstrip("\n") + "\n\n"
-    blocks = []
-    for t in old.get("targets", []):
-        b = ["[[targets]]"] + [f"{k} = {_toml_value(t[k])}" for k in ("name", "titles", "apps", "urls") if k in t]
-        blocks.append("\n".join(b))
-    return text + "\n\n".join(blocks) + "\n"
+
+    def blocks(key: str) -> str:
+        out = []
+        for t in old.get(key, []):
+            b = [f"[[{key}]]"] + [f"{k} = {_toml_value(t[k])}" for k in ("name", "titles", "apps", "urls") if k in t]
+            out.append("\n".join(b) + "\n")
+        return "\n".join(out)
+
+    if "bonus_apps" in old or "app_bonus_minutes" in old:
+        text += DEFAULT_BONUS_APPS.partition("\n[[bonus_apps]]")[0] + "\n" + blocks("bonus_apps") + "\n"
+    else:  # Einstellungen von vor 0.6.0: Standard-Lern-App mitbringen
+        text += DEFAULT_BONUS_APPS
+    return text + DEFAULT_TARGETS_HELP + blocks("targets")

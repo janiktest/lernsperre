@@ -311,3 +311,56 @@ def test_bonus_also_stops_while_paused():
     e.pause(1, 15)
     ev = e.tick(2, 1, Signals(windows=[FF_YT]))
     assert any(k == "bonus_stopped" for k, *_ in ev)
+
+
+SABER = Window(title="Mathe – Saber", app_id="com.adilhanney.saber", focused=True)
+
+
+def test_app_bonus_default_is_only_saber():
+    assert [a.name for a in CFG.bonus_apps] == ["Saber"]
+    assert CFG.app_bonus_minutes == 10 and CFG.app_bonus_reward == 4
+
+
+def test_app_bonus_10_min_saber_gives_4_min():
+    e = Engine(CFG)
+    events = run(e, Signals(windows=[SABER], input_idle=3), 10 * 60)
+    assert [ev for ev in events if ev[0] == "app_bonus_gained"] == [("app_bonus_gained", 4.0, "Saber")]
+    assert e.state.used == -4 * 60
+    assert e.snapshot()["remaining"] == CFG.allowed_seconds + 240
+    assert e.snapshot()["app_bonus"]["gained"] == 4
+
+
+def test_app_bonus_needs_input_and_no_running_target():
+    e = Engine(CFG)
+    run(e, Signals(windows=[SABER], input_idle=120), 60)  # nichts eingegeben
+    assert e.state.app_bonus_active == 0
+    run(e, Signals(windows=[FF_DOC], input_idle=1), 60)  # keine Lern-App
+    assert e.state.app_bonus_active == 0
+    yt_bg = Window(title="Musik – YouTube — Mozilla Firefox", app_id="firefox_firefox")
+    ff = Player("org.mpris.MediaPlayer2.firefox.instance_1_2", playing=True, desktop_entry="firefox", title="Musik")
+    run(e, Signals(windows=[SABER, yt_bg], players=[ff], input_idle=1), 60)  # YouTube läuft nebenbei
+    assert e.state.app_bonus_active == 0
+    run(e, Signals(windows=[SABER], input_idle=None), 30)  # GNOME liefert keine Eingabezeit: vorne reicht
+    assert e.state.app_bonus_active == 30
+
+
+def test_app_bonus_not_during_lock_and_progress_carries_over():
+    e = Engine(CFG)
+    run(e, Signals(windows=[SABER], input_idle=1), 7 * 60)
+    e.lock(5000)
+    run(e, Signals(windows=[SABER], input_idle=1), 60, start=5000)
+    assert e.state.app_bonus_active == 7 * 60
+    e.unlock()
+    run(e, Signals(windows=[SABER], input_idle=1), 3 * 60, start=6000)
+    assert e.state.app_bonus_gained == 4 and e.state.app_bonus_active == 0
+
+
+def test_app_bonus_website_by_title_and_off_switch():
+    cfg = parse_config(DEFAULT_CONFIG + '\n[[bonus_apps]]\nname = "Python-Doku"\ntitles = ["Python docs"]\n')
+    e = Engine(cfg)
+    run(e, Signals(windows=[FF_DOC], input_idle=1), 60)
+    assert e.bonus_app == "Python-Doku" and e.state.app_bonus_active == 60
+    off = parse_config(DEFAULT_CONFIG.replace("app_bonus_reward = 4", "app_bonus_reward = 0"))
+    e = Engine(off)
+    run(e, Signals(windows=[SABER], input_idle=1), 60)
+    assert e.state.app_bonus_active == 0 and e.snapshot()["app_bonus"]["apps"] == []

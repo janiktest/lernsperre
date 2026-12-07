@@ -104,3 +104,17 @@ def test_fresh_config_keeps_values_and_targets():
     cfg = parse_config(fresh_config(old))
     assert cfg.icon_free == "🎬" and cfg.targets[-1].name == "Twitch" and len(cfg.targets) == 7
     assert parse_config(fresh_config(DEFAULT_CONFIG)).unlock_mode == "time"
+
+
+def test_saber_bonus_app_added_once_to_old_config_and_kept_deleted():
+    from lernsperre.config import DEFAULT_BONUS_APPS, add_missing_options, fresh_config, upgrade_old_config
+
+    old = (Path(__file__).parent / "old_config_0_2_0.toml").read_text()
+    new = add_missing_options(upgrade_old_config(old))
+    assert [a.name for a in parse_config(new).bonus_apps] == ["Saber"]
+    assert add_missing_options(new) == new
+    deleted = new.replace(DEFAULT_BONUS_APPS, "")
+    assert add_missing_options(deleted) == deleted and parse_config(deleted).bonus_apps == []
+    assert parse_config(fresh_config(deleted)).bonus_apps == []
+    assert [a.name for a in parse_config(fresh_config(old)).bonus_apps] == ["Saber"]
+    assert fresh_config(DEFAULT_CONFIG).count("[[bonus_apps]]\n") == 1

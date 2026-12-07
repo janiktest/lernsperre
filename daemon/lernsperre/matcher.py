@@ -90,7 +90,16 @@ def url_matches(url: str, patterns: list[str]) -> bool:
 
 
 def target_for_window(cfg: Config, w: Window) -> Target | None:
-    for t in cfg.targets:
+    return match_window(cfg.targets, w)
+
+
+def bonus_app_for_window(cfg: Config, w: Window | None) -> Target | None:
+    """Lern-App oder Lern-Webseite für Bonuszeit, wenn das Fenster dazu passt."""
+    return match_window(cfg.bonus_apps, w) if w is not None else None
+
+
+def match_window(targets: list[Target], w: Window) -> Target | None:
+    for t in targets:
         if title_matches(w.title, t.titles):
             return t
         if any(a and a.lower() in w.ids for a in t.apps):

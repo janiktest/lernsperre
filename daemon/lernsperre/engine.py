@@ -11,6 +11,7 @@ from .config import Config
 from .matcher import (
     Player,
     Window,
+    bonus_app_for_window,
     is_anki,
     target_for_player,
     target_for_window,
@@ -27,6 +28,7 @@ class Signals:
     last_answer: float | None = None  # Unix-Sekunden der letzten Anki-Antwort
     cards_since_lock: int | None = None  # beantwortete Karten seit Beginn der Sperre
     cards_since_bonus: int | None = None  # beantwortete Karten seit bonus_since (außerhalb der Sperre)
+    input_idle: float | None = None  # Sekunden seit der letzten Eingabe (GNOME), None = unbekannt
 
     @property
     def focused(self) -> Window | None:
@@ -50,6 +52,8 @@ class State:
     bonus_since: float = 0.0  # ab hier zählen Karten für Bonuszeit
     bonus_cards: int = 0  # seitdem beantwortete Karten
     bonus_rewards: int = 0  # seitdem gutgeschriebene Bonus-Pakete
+    app_bonus_active: float = 0.0  # aktive Sekunden in Lern-Apps, die noch keine Bonuszeit gebracht haben
+    app_bonus_gained: float = 0.0  # Minuten Bonuszeit durch Lern-Apps seit dem letzten Entsperren
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "State":
@@ -97,6 +101,7 @@ class Engine:
         self.anki_focused = False
         self.now = 0.0
         self.bonus_blocker: str | None = None  # Ziel, das gerade läuft (auch während Pause)
+        self.bonus_app: str | None = None  # Lern-App, die gerade aktiv benutzt wird und Bonuszeit sammelt
 
     # --- Aktionen -------------------------------------------------------
     def lock(self, now: float) -> list[tuple]:
@@ -116,6 +121,7 @@ class Engine:
         self.state.mode = "free"
         self._restart_bonus(self.now)
         self.state.used = 0.0
+        self.state.app_bonus_gained = 0.0
         self.state.learned = 0.0
         self.state.cards_done = 0
         self.state.warned = False
@@ -148,6 +154,35 @@ class Engine:
 
     def bonus_counting(self) -> bool:
         return self.state.bonus_on and self.state.mode == "free"
+
+    def _add_time(self, minutes: float) -> None:
+        st = self.state
+        st.used -= minutes * 60  # kann unter 0 gehen: dann mehr als allowed_minutes übrig
+        if self.cfg.allowed_seconds - st.used > self.cfg.warn_seconds:
+            st.warned = False
+
+    def _app_bonus_tick(self, dt: float, sig: Signals) -> list[tuple]:
+        """Bonuszeit durch aktive Nutzung von Lern-Apps/-Webseiten (bonus_apps).
+
+        Zählt nur außerhalb der Sperre, wenn die App vorne ist, kürzlich eine Eingabe
+        kam (kann GNOME die Eingabezeit nicht liefern: vorne reicht) und kein Ziel läuft.
+        """
+        cfg, st = self.cfg, self.state
+        self.bonus_app = None
+        if st.mode != "free" or cfg.app_bonus_reward <= 0 or self.bonus_blocker:
+            return []
+        app = bonus_app_for_window(cfg, sig.focused)
+        if app is None or (sig.input_idle is not None and sig.input_idle > cfg.app_bonus_idle_seconds):
+            return []
+        self.bonus_app = app.name
+        st.app_bonus_active += dt
+        need = cfg.app_bonus_minutes * 60
+        if st.app_bonus_active < need:
+            return []
+        st.app_bonus_active -= need
+        st.app_bonus_gained += cfg.app_bonus_reward
+        self._add_time(cfg.app_bonus_reward)
+        return [("app_bonus_gained", cfg.app_bonus_reward, app.name)]
 
     def pause(self, now: float, minutes: float) -> list[tuple]:
         """Pausiert das Zählen. Während einer Sperre nicht möglich."""
@@ -204,10 +239,9 @@ class Engine:
             if due > st.bonus_rewards:
                 minutes = (due - st.bonus_rewards) * self.cfg.bonus_minutes
                 st.bonus_rewards = due
-                st.used -= minutes * 60  # kann unter 0 gehen: dann mehr als allowed_minutes übrig
-                if self.cfg.allowed_seconds - st.used > self.cfg.warn_seconds:
-                    st.warned = False
+                self._add_time(minutes)
                 events.append(("bonus_gained", minutes))
+        events += self._app_bonus_tick(dt, sig)
         if st.mode == "free" and self.is_paused(now):
             self.learning_active = False
             self.activity = Activity()
@@ -258,6 +292,14 @@ class Engine:
             "bonus_minutes": self.cfg.bonus_minutes,
             "bonus_progress": st.bonus_cards % self.cfg.bonus_cards,
             "bonus_gained_minutes": st.bonus_rewards * self.cfg.bonus_minutes,
+            "app_bonus": {
+                "apps": [a.name for a in self.cfg.bonus_apps] if self.cfg.app_bonus_reward > 0 else [],
+                "active": self.bonus_app,
+                "progress": round(st.app_bonus_active, 1),
+                "need": self.cfg.app_bonus_minutes * 60,
+                "reward": self.cfg.app_bonus_reward,
+                "gained": st.app_bonus_gained,
+            },
             "learn_required": self.cfg.learn_seconds,
             "learned": round(st.learned, 1),
             "learn_remaining": round(max(0.0, self.cfg.learn_seconds - st.learned), 1),

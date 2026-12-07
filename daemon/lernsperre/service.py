@@ -16,7 +16,7 @@ from .anki import AnkiActivity, resolve_launch  # noqa: E402
 from .config import CONFIG_FILE, DATA_DIR, load_config, set_gamification  # noqa: E402
 from .engine import Engine, Signals, State  # noqa: E402
 from .gamification import Game, GameState, Popup, day_key, demo_popups  # noqa: E402
-from .matcher import Player, Window, is_saber  # noqa: E402
+from .matcher import Player, Window, bonus_app_for_window, is_saber  # noqa: E402
 from .store import Store  # noqa: E402
 
 log = logging.getLogger("lernsperre")
@@ -324,7 +324,17 @@ class Service:
         return Signals(
             windows=windows, players=self.players, last_answer=self.last_answer,
             cards_since_lock=self.cards_since_lock, cards_since_bonus=self.cards_since_bonus,
+            input_idle=self.input_idle,
         )
+
+    def _update_input_idle(self, sig: Signals) -> None:
+        """Eingabezeit nur abfragen, wenn Saber oder eine Lern-App für Bonuszeit vorne ist."""
+        focused = sig.focused
+        if is_saber(self.cfg, focused) or bonus_app_for_window(self.cfg, focused):
+            self.input_idle = self._poll_input_idle()
+        else:
+            self.input_idle = None
+        sig.input_idle = self.input_idle
 
     def _tick(self) -> bool:
         now = time.time()
@@ -351,6 +361,7 @@ class Service:
                     # Gamification: nur die letzte Antwort, nur solange Anki vorne ist
                     self.last_answer, _ = self.anki.poll(now, self._midnight(now))
             sig = self._signals(now)
+            self._update_input_idle(sig)
             self._handle(self.engine.tick(now, dt, sig))
             self._game_tick(now, dt, sig)
             self.ticks += 1
@@ -396,11 +407,8 @@ class Service:
             la = self.last_answer
             return "anki" if la is not None and now - la <= self.cfg.idle_seconds else None
         if is_saber(self.cfg, focused):
-            self.input_idle = self._poll_input_idle()
-            if self.input_idle is None or self.input_idle <= self.cfg.saber_idle_seconds:
-                return "saber"
-            return None
-        self.input_idle = None
+            idle = sig.input_idle
+            return "saber" if idle is None or idle <= self.cfg.saber_idle_seconds else None
         return None
 
     def _game_tick(self, now: float, dt: float, sig: Signals) -> None:
@@ -473,6 +481,9 @@ class Service:
                 self._notify(title, ev[1])
             elif kind == "bonus_gained":
                 self._notify("Bonuszeit", f"+{ev[1]:g} min, gut gelernt! Noch {int(self.engine.snapshot()['remaining'] // 60)} min erlaubt.")
+            elif kind == "app_bonus_gained":
+                remaining = int(self.engine.snapshot()["remaining"] // 60)
+                self._notify("Bonuszeit", f"+{ev[1]:g} min durch {ev[2]}, weiter so! Noch {remaining} min erlaubt.")
             elif kind == "pause_media":
                 self._pause_players()
             elif kind == "paused":
