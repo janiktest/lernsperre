@@ -339,6 +339,11 @@ def main(argv: list[str] | None = None) -> None:
                   + (f" (bisher +{s['bonus_gained_minutes']:g} min)" if s["bonus_gained_minutes"] else ""))
             if s["target"]:
                 print(f"Zählt gerade: {s['target']} ({s['reason']})")
+        ab = s.get("app_bonus") or {}
+        if ab.get("apps") and s["mode"] != "locked":
+            state = f"zählt gerade ({ab['active']})" if ab.get("active") else "wartet auf " + ", ".join(ab["apps"])
+            print(f"Bonuszeit durch Lern-Apps: {_fmt(ab['progress'])} von {_fmt(ab['need'])} bis +{ab['reward']:g} min, {state}"
+                  + (f" (bisher +{ab['gained']:g} min)" if ab.get("gained") else ""))
         fw = s.get("focused_window")
         if fw:
             print(f"Vorderes Fenster: {fw['title']} (App-ID: {fw['app_id'] or '–'}, WM_CLASS: {fw['wm_class'] or '–'})")

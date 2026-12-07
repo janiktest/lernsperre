@@ -250,6 +250,15 @@ export default class LernSperreExtension extends Extension {
         }
         if (s?.bonus_on && !locked)
             this._statusItem.label.text += `\nBonuszeit: ${s.bonus_progress} von ${s.bonus_cards} Karten bis +${s.bonus_minutes} min`;
+        const ab = s?.app_bonus;
+        if (ab?.apps?.length && !locked && (ab.active || ab.progress > 0 || ab.gained > 0)) {
+            const left = Math.max(0, ab.need - ab.progress);
+            this._statusItem.label.text += ab.active
+                ? `\n✍ ${ab.active}: noch ${fmt(left)} bis +${ab.reward} min Bonuszeit`
+                : `\n✍ Lern-Apps: noch ${fmt(left)} bis +${ab.reward} min Bonuszeit`;
+            if (ab.gained > 0)
+                this._statusItem.label.text += ` (bisher +${ab.gained} min)`;
+        }
         if (s?.config_error)
             this._statusItem.label.text += `\n⚠ ${s.config_error}`;
         const game = s?.game;

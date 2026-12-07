@@ -119,6 +119,28 @@ In allen drei Fällen sagt dir eine Benachrichtigung, warum.
 
 Nur solange der Schalter an ist, liest LernSperre auch außerhalb einer Sperre in Anki mit (über die Kopie in `~/.cache/lernsperre`). Ist er aus, passiert das nur während einer Sperre.
 
+### Bonuszeit durch Lern-Apps und Lern-Webseiten
+
+Ohne Schalter, immer außerhalb einer Sperre: Wer eine der Lern-Apps unter `[[bonus_apps]]` **aktiv** benutzt, sammelt Bonuszeit. Je `app_bonus_minutes` aktive Minuten (Standard 10) gibt es `app_bonus_reward` Minuten (Standard 4) mehr erlaubte Zeit. Angefangene Minuten bleiben erhalten, auch über eine Sperre hinweg. Standardmäßig ist nur **Saber** eingetragen.
+
+Aktiv heißt: Die App ist vorne und du hast in den letzten `app_bonus_idle_seconds` (60 s) getippt, geschrieben oder die Maus bewegt (Eingabezeit von GNOME, Inhalte werden nicht gelesen). Läuft gleichzeitig ein Ziel, z. B. ein YouTube-Video im Hintergrund, zählt nichts. Während einer Sperre zählt nichts, dann ist ohnehin nur Anki erlaubt.
+
+Den Fortschritt zeigt das Menü (✍ Saber: noch 6:20 bis +4 min Bonuszeit) und `lernsperre status`, bei jedem Gewinn kommt eine Benachrichtigung.
+
+Weitere Apps oder Webseiten fügst du am Ende von `config.toml` hinzu, genau wie Ziele: Eine passt, wenn die App-ID / WM_CLASS einen der `apps` enthält oder der Fenstertitel einen der `titles` (bei Webseiten in Firefox der Seitentitel):
+
+```toml
+[[bonus_apps]]
+name = "Saber"
+apps = ["com.adilhanney.saber", "saber"]
+
+[[bonus_apps]]
+name = "Khan Academy"
+titles = ["Khan Academy"]
+```
+
+Ausschalten: `app_bonus_reward = 0` oder alle `[[bonus_apps]]`-Blöcke löschen (sie kommen nicht wieder).
+
 ### Notfall
 
 Unten auf dem Overlay ist **„Notfall: Sperre aufheben“**. Zweimal klicken hebt die Sperre auf, z. B. wenn Anki nicht startet. Ohne Overlay geht im Terminal `lernsperre reset`.
@@ -203,6 +225,9 @@ Menü → **Einstellungen** öffnet `~/.config/lernsperre/config.toml` im Texted
 | `pause_minutes` | `[15, 30, 60]` | Auswahl im Menü „Pausieren“ |
 | `bonus_cards` | `10` | so viele Karten bringen Bonuszeit (wenn der Schalter an ist) |
 | `bonus_minutes` | `5` | so viele Minuten Bonuszeit |
+| `app_bonus_minutes` | `10` | so viele aktive Minuten in Lern-Apps (`[[bonus_apps]]`) ... |
+| `app_bonus_reward` | `4` | ... bringen so viele Minuten Bonuszeit (0 = aus) |
+| `app_bonus_idle_seconds` | `60` | so lange nach der letzten Eingabe zählt eine Lern-App noch |
 | `icon_free` | `"⏳"` | Panel-Emoji normal |
 | `icon_locked` | `"🔒"` | Panel-Emoji bei Sperre |
 | `icon_paused` | `"☕"` | Panel-Emoji bei Pause |
