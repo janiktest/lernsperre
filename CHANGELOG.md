@@ -2,6 +2,12 @@
 
 Jede Version hat eine Zeile **Nach dem Update**: was du nach dem Installieren der neuen .deb tun musst.
 
+## 0.5.4 – 08.12.2026
+
+**Nach dem Update:** ab- und wieder anmelden (GNOME-Erweiterung geändert).
+
+- Behoben: Lief beim Ablauf der Zeit ein Video im Vollbild (z. B. YouTube in Firefox), fror der Bildschirm ein. Nur die Maus ließ sich bewegen, erst Zu- und Aufklappen des Laptops half. Das Sperr-Overlay hatte die Eingabe schon übernommen, wurde aber über dem Vollbildfenster nicht gezeichnet. Jetzt holt LernSperre Vollbildfenster vor der Sperre aus dem Vollbild, minimiert sie und zeigt dann das Overlay.
+
 ## 0.5.2 – 03.12.2026
 
 **Nach dem Update:** ab- und wieder anmelden.
