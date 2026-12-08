@@ -51,6 +51,8 @@ const GUIDE_URL = `${GITHUB_URL}/blob/main/docs/ANLEITUNG.md`;
 const DEFAULT_ICONS = {free: '⏳', locked: '🔒', paused: '☕', learning: '▶', learning_paused: '⏸'};
 const REPORT_INTERVAL_S = 2;
 const ANKI_START_GRACE_MS = 30000;
+// Zeit, die Firefox & Co. brauchen, um das Vollbild zu verlassen
+const FULLSCREEN_EXIT_MS = 300;
 const POPUP_WIDTH = 380;
 const POPUP_SHOW_MS = 5500;
 const CONFETTI = ['🎉', '✨', '⭐', '🎊', '💫', '🌟'];
@@ -82,6 +84,8 @@ export default class LernSperreExtension extends Extension {
     enable() {
         this._state = null;
         this._grab = null;
+        this._pendingShow = 0;
+        this._fullscreenTries = 0;
         this._graceUntil = 0;
         this._signals = [];
         this._popupQueue = [];
@@ -133,6 +137,7 @@ export default class LernSperreExtension extends Extension {
             GLib.source_remove(this._graceTimer);
             this._graceTimer = 0;
         }
+        this._cancelPendingShow();
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._signals = [];
@@ -733,18 +738,70 @@ export default class LernSperreExtension extends Extension {
     }
 
     _setOverlayVisible(show) {
-        if (!this._overlay || this._overlay.visible === show)
+        if (!this._overlay)
+            return;
+        if (!show) {
+            this._cancelPendingShow();
+            this._fullscreenTries = 0;
+        }
+        if (this._overlay.visible === show)
             return;
         if (show) {
+            // Ein Vollbildfenster (z. B. YouTube in Firefox) wird von Mutter
+            // direkt an den Bildschirm gegeben (Direct Scanout). Das Overlay
+            // würde dann zwar die Eingabe greifen, aber nicht gezeichnet: der
+            // Bildschirm wirkt eingefroren, nur die Maus bewegt sich. Deshalb
+            // erst das Vollbild verlassen, dann das Overlay zeigen.
+            if (this._fullscreenTries < 3 && this._exitFullscreen()) {
+                this._fullscreenTries++;
+                if (!this._pendingShow) {
+                    this._pendingShow = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FULLSCREEN_EXIT_MS, () => {
+                        this._pendingShow = 0;
+                        this._render();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+                return;
+            }
+            this._cancelPendingShow();
+            this._fullscreenTries = 0;
             if (Main.overview.visible)
                 Main.overview.hide();
             this._overlay.show();
             this._setModal(true);
             this._button.grab_key_focus();
+            global.stage.queue_redraw();
         } else {
             this._setModal(false);
             this._overlay.hide();
         }
+    }
+
+    _cancelPendingShow() {
+        if (this._pendingShow) {
+            GLib.source_remove(this._pendingShow);
+            this._pendingShow = 0;
+        }
+    }
+
+    // Holt alle sichtbaren Nicht-Anki-Fenster aus dem Vollbild und minimiert
+    // sie. Gibt true zurück, wenn noch ein Fenster im Vollbild war. Nach drei
+    // Versuchen kommt das Overlay trotzdem, damit die Sperre nicht ausfällt.
+    _exitFullscreen() {
+        let found = false;
+        for (const actor of global.get_window_actors()) {
+            const w = actor.meta_window;
+            if (!w || w.minimized || !w.is_fullscreen() || this._isAnki(w))
+                continue;
+            found = true;
+            try {
+                w.unmake_fullscreen();
+                w.minimize();
+            } catch (e) {
+                console.error(`LernSperre: Vollbild konnte nicht beendet werden: ${e}`);
+            }
+        }
+        return found;
     }
 
     _setModal(on) {
